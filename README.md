@@ -25,8 +25,11 @@ User themes/extensions live in `%APPDATA%/cloudwave/themes` and `%APPDATA%/cloud
 
 ## Installing and updates
 
-`npm run dist` builds `dist/Cloudwave-Setup-<version>.exe`: a one-click installer (no admin, installs
-to `%LOCALAPPDATA%\Programs\Cloudwave`, Start menu + desktop shortcuts). The build VMP-signs the
+`npm run dist` builds `dist/Cloudwave-Setup-<version>.exe`: a short branded setup wizard
+(Welcome → choose folder → install → Finish with "Start Cloudwave"). It installs just for the current
+user (no admin) to `%LOCALAPPDATA%\Programs\Cloudwave` by default, with Start menu and desktop
+shortcuts. Its pages and texts are in `build/installer.nsh`; its artwork is drawn from
+`build/installer-art.html` by `node_modules/electron/dist/electron.exe scripts/render-installer.js`. The build VMP-signs the
 packaged app for DRM (`scripts/vmp-sign.js`, needs castlabs-evs like `npm run sign`) and works around
 Windows' 260-character path limit by building through a temporary drive letter (`scripts/build.js`).
 

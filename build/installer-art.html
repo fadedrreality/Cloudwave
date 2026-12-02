@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Source of the installer's bitmaps. Rendered by scripts/render-installer.js; ?kind=sidebar|header -->
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; }
+  .sidebar {
+    width: 164px; height: 314px; position: relative; color: #fff; text-align: center;
+    background:
+      radial-gradient(120px 120px at 20% 8%, rgba(255,138,31,.55), transparent 70%),
+      radial-gradient(140px 140px at 95% 40%, rgba(255,45,111,.45), transparent 70%),
+      radial-gradient(160px 120px at 30% 100%, rgba(255,85,0,.35), transparent 70%),
+      linear-gradient(180deg, #14101c, #0b0d14);
+  }
+  .sidebar img { width: 76px; height: 76px; margin-top: 54px; filter: drop-shadow(0 8px 16px rgba(0,0,0,.45)); }
+  .sidebar h1 { margin: 14px 0 2px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+  .sidebar p { margin: 0; font-size: 11.5px; color: rgba(255,255,255,.66); }
+  .bars { position: absolute; left: 0; right: 0; bottom: 26px; display: flex; gap: 4px; justify-content: center; align-items: flex-end; height: 44px; }
+  .bars i { width: 5px; border-radius: 3px; background: linear-gradient(180deg, #ff8a1f, #ff2d6f); opacity: .85; }
+  .header { width: 150px; height: 57px; background: #fff; display: flex; align-items: center; justify-content: flex-end; }
+  .header img { width: 40px; height: 40px; margin-right: 10px; }
+</style>
+<body>
+<script>
+  const kind = new URLSearchParams(location.search).get('kind');
+  if (kind === 'header') {
+    document.body.innerHTML = '<div class="header"><img src="../assets/icon-256.png"></div>';
+  } else {
+    const h = [10, 18, 28, 20, 36, 24, 14, 30, 40, 26, 16, 22, 12];
+    document.body.innerHTML =
+      '<div class="sidebar"><img src="../assets/icon-256.png"><h1>Cloudwave</h1><p>SoundCloud, your way</p>' +
+      '<div class="bars">' + h.map((x) => `<i style="height:${x}px"></i>`).join('') + '</div></div>';
+  }
+</script>

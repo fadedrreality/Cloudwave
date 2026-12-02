@@ -1,7 +1,7 @@
 {
   "name": "cloudwave",
   "productName": "Cloudwave",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A desktop SoundCloud client with themes, extensions and Discord Rich Presence",
   "main": "src/main.js",
   "license": "MIT",
@@ -49,8 +49,14 @@
       "artifactName": "Cloudwave-Setup-${version}.${ext}"
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "uninstallDisplayName": "Cloudwave",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Cloudwave",
