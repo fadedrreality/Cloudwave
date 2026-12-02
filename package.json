@@ -1,0 +1,73 @@
+{
+  "name": "cloudwave",
+  "productName": "Cloudwave",
+  "version": "0.1.0",
+  "description": "A desktop SoundCloud client with themes, extensions and Discord Rich Presence",
+  "main": "src/main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "sign": "\"%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe\" -m castlabs_evs.vmp sign-pkg node_modules/electron/dist",
+    "dist": "node scripts/build.js",
+    "release": "node scripts/build.js --publish"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "github:castlabs/electron-releases#v44.10.1+wvcus",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "app.cloudwave.desktop",
+    "productName": "Cloudwave",
+    "electronVersion": "44.10.1",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "themes/**/*",
+      "extensions/**/*",
+      "marketplace/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "Cloudwave-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Cloudwave",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "fadedrreality",
+        "repo": "Cloudwave",
+        "releaseType": "release"
+      }
+    ],
+    "afterSign": "scripts/vmp-sign.js"
+  },
+  "author": "Cloudwave"
+}

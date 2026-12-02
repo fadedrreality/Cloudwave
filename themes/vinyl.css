@@ -1,0 +1,61 @@
+/**
+ * @name Vinyl
+ * @description Icon rail and a big now-playing panel. Warm black, cream and record-label red
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#121010 0%,#26211f 50%,#e4573d 80%,#f2a541 100%)
+ * @scheme dark
+ * @layout panel
+ */
+
+/* Cloudwave's UI: title bar, settings, and the panel layout shell */
+:root {
+  --cw-bg: #121010;
+  --cw-surface: #1a1716;
+  --cw-surface-2: #26211f;
+  --cw-border: #332c29;
+  --cw-text: #f3ece4;
+  --cw-muted: #a3978c;
+  --cw-accent: #e4573d;
+  --cw-accent-2: #f2a541;
+  --cw-accent-text: #ffffff;
+}
+
+/* SoundCloud's own design variables, so the pages match */
+html.cw-sc body {
+  --background-surface-color: #121010;
+  --surface-rgb: 18, 16, 16;
+  --background-highlight-color: #26211f;
+  --highlight-color: #26211f;
+  --highlight-rgb: 38, 33, 31;
+  --font-primary-color: #f3ece4;
+  --primary-color: #f3ece4;
+  --primary-rgb: 243, 236, 228;
+  --font-secondary-color: #a3978c;
+  --secondary-color: #a3978c;
+  --secondary-rgb: 163, 151, 140;
+  --link-color: #f2a541;
+  --font-link-color: #f2a541;
+  --link-standard-color: #f2a541;
+  --link-standard-hover-color: #f2a541;
+  --special-color: #e4573d;
+  --font-special-color: #e4573d;
+  --toggle-on-body-color: #e4573d;
+  --checkbox-checked-background-color: #e4573d;
+  --button-secondary-background-color: #26211f;
+  --button-secondary-selected-font-color: #e4573d;
+  --button-tertiary-background-color: #121010;
+  --button-tertiary-selected-active-font-color: #e4573d;
+  --input-default-background-color: #26211f;
+  --input-focused-background-color: #26211f;
+  --input-focused-border-color: #e4573d;
+  background: #121010;
+}
+
+/* Classic layout fallback (if you pick "Classic" in Settings → Layout) */
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner { background: #1a1716 !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle { background-color: #e4573d !important; border-color: #e4573d !important; }
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label { color: #e4573d !important; }

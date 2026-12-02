@@ -1,0 +1,60 @@
+/**
+ * @name Ocean
+ * @description Deep sea blues with cyan accents
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#06131f 0%,#0b2a40 60%,#22d3ee 100%)
+ */
+
+:root {
+  --cw-bg: #06131f;
+  --cw-surface: #0a1b2b;
+  --cw-surface-2: #10283d;
+  --cw-border: #17344d;
+  --cw-text: #e6f3fb;
+  --cw-muted: #86a7bd;
+  --cw-accent: #22d3ee;
+  --cw-accent-text: #04202a;
+}
+
+html.cw-sc body.theme-dark {
+  --background-surface-color: #06131f;
+  --surface-rgb: 6, 19, 31;
+  --background-highlight-color: #10283d;
+  --highlight-color: #10283d;
+  --highlight-rgb: 16, 40, 61;
+  --font-primary-color: #e6f3fb;
+  --primary-color: #e6f3fb;
+  --font-secondary-color: #86a7bd;
+  --secondary-color: #86a7bd;
+  --secondary-rgb: 134, 167, 189;
+  --link-color: #67e8f9;
+  --font-link-color: #67e8f9;
+  --link-standard-color: #67e8f9;
+  --special-color: #22d3ee;
+  --font-special-color: #22d3ee;
+  --toggle-on-body-color: #22d3ee;
+  --checkbox-checked-background-color: #22d3ee;
+  --button-secondary-background-color: #10283d;
+  --button-secondary-selected-font-color: #22d3ee;
+  --button-tertiary-background-color: #06131f;
+  --button-tertiary-selected-active-font-color: #22d3ee;
+  --input-default-background-color: #10283d;
+  --input-focused-background-color: #10283d;
+  --input-focused-border-color: #22d3ee;
+  background: var(--background-surface-color);
+}
+
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner {
+  background: rgba(10, 27, 43, 0.94) !important;
+}
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle {
+  background-color: #22d3ee !important;
+  border-color: #22d3ee !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #22d3ee !important;
+}

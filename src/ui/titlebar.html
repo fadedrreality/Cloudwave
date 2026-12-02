@@ -1,0 +1,146 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="base.css">
+<style>
+  body { overflow: hidden; user-select: none; }
+  .bar {
+    -webkit-app-region: drag;
+    height: 44px; display: grid; grid-template-columns: 1fr minmax(0, 520px) 1fr; align-items: center;
+    padding-left: 10px; background: var(--cw-surface); border-bottom: 1px solid var(--cw-border);
+  }
+  .left, .right { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .right { justify-content: flex-end; }
+  .brand { display: flex; align-items: center; gap: 8px; margin-right: 10px; font-weight: 600; letter-spacing: .2px; }
+  .brand i { width: 18px; height: 18px; border-radius: 6px; background: linear-gradient(135deg, var(--cw-accent), #ff9a3c); }
+
+  .np { display: flex; align-items: center; gap: 10px; min-width: 0; justify-content: center; }
+  .np .meta {
+    -webkit-app-region: no-drag; display: flex; align-items: center; gap: 10px; min-width: 0;
+    cursor: pointer; padding: 3px 8px 3px 3px; border-radius: 8px;
+  }
+  .np .meta:hover { background: var(--cw-surface-2); }
+  .np img { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; background: var(--cw-surface-2); flex: none; }
+  .np .text { min-width: 0; line-height: 1.2; }
+  .np .title, .np .artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .title { font-weight: 600; }
+  .np .artist { color: var(--cw-muted); font-size: 12px; }
+  .np .controls { display: flex; gap: 2px; flex: none; }
+  .np.empty .meta { display: none; }
+  .np .idle { color: var(--cw-muted); display: none; }
+  .np.empty .idle { display: block; }
+  #play.on svg .pl { display: none; } #play:not(.on) svg .pa { display: none; }
+  #like.on { color: var(--cw-accent); }
+
+  .pages { display: flex; gap: 2px; margin-right: 4px; padding-right: 6px; border-right: 1px solid var(--cw-border); }
+  .pages:empty { display: none; }
+  .pages .icon-btn.active { color: var(--cw-accent); background: var(--cw-surface-2); }
+  .pages .icon-btn .letter { font-weight: 700; font-size: 13px; }
+  .update { -webkit-app-region: no-drag; height: 28px; padding: 0 12px; margin-right: 6px; border: 0; border-radius: 999px;
+    background: #23a55a; color: #fff; font-weight: 600; cursor: pointer; }
+  .win { display: flex; height: 44px; margin-left: 6px; }
+  .win button {
+    -webkit-app-region: no-drag; width: 46px; height: 44px; border: 0; background: transparent;
+    color: var(--cw-muted); display: grid; place-items: center; cursor: pointer;
+  }
+  .win button:hover { background: var(--cw-surface-2); color: var(--cw-text); }
+  .win button.close:hover { background: #e81123; color: #fff; }
+  .win svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 1; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="left">
+    <div class="brand"><i></i>Cloudwave</div>
+    <button class="icon-btn" data-nav="back" title="Back (Alt+←)"><svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
+    <button class="icon-btn" data-nav="forward" title="Forward (Alt+→)"><svg viewBox="0 0 24 24"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
+    <button class="icon-btn" data-nav="reload" title="Reload (Ctrl+R)"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>
+    <button class="icon-btn" data-nav="home" title="Home"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
+  </div>
+
+  <div class="np empty" id="np">
+    <div class="idle">Nothing playing</div>
+    <div class="meta" id="meta" title="Go to track">
+      <img id="art" alt="">
+      <div class="text"><div class="title" id="title"></div><div class="artist" id="artist"></div></div>
+    </div>
+    <div class="controls">
+      <button class="icon-btn" data-cmd="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+      <button class="icon-btn" data-cmd="toggle" id="play" title="Play / Pause"><svg viewBox="0 0 24 24"><path class="pl" d="M8 5v14l11-7z"/><path class="pa" d="M6 19h4V5H6zm8-14v14h4V5z"/></svg></button>
+      <button class="icon-btn" data-cmd="next" title="Next"><svg viewBox="0 0 24 24"><path d="m6 18 8.5-6L6 6zM16 6v12h2V6z"/></svg></button>
+      <button class="icon-btn" data-cmd="like" id="like" title="Like"><svg viewBox="0 0 24 24"><path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z"/></svg></button>
+    </div>
+  </div>
+
+  <div class="right">
+    <button class="update" id="update" title="Restart to install the update" style="display:none">Update ready</button>
+    <div id="pages" class="pages"></div>
+    <button class="icon-btn" id="settings" title="Settings (Ctrl+,)"><svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.68 8.48a.5.5 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
+    <div class="win">
+      <button id="min" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+      <button id="max" title="Maximize"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></button>
+      <button id="close" class="close" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  document.querySelectorAll('[data-nav]').forEach((b) => b.onclick = () => cw.send('nav', b.dataset.nav));
+  document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => cw.send('player:cmd', b.dataset.cmd));
+  $('meta').onclick = () => cw.send('player:cmd', 'openTrack');
+  $('settings').onclick = () => cw.send('settings:open');
+  $('min').onclick = () => cw.send('win:minimize');
+  $('max').onclick = () => cw.send('win:maximize');
+  $('close').onclick = () => cw.send('win:close');
+
+  function render(np) {
+    $('np').classList.toggle('empty', !np);
+    if (!np) return;
+    $('title').textContent = np.title;
+    $('artist').textContent = np.artist;
+    if (np.artwork && $('art').src !== np.artwork) $('art').src = np.artwork;
+    if (!np.artwork) $('art').removeAttribute('src');
+    $('play').classList.toggle('on', np.playing);
+    $('like').classList.toggle('on', np.liked);
+  }
+  cw.on('np', render);
+  cw.invoke('np:get').then(render);
+
+  // Extension pages: one button each, built with DOM APIs (titles/icons come from extensions).
+  const SVG = 'http://www.w3.org/2000/svg';
+  function renderPages(pages, active) {
+    const box = $('pages');
+    box.replaceChildren();
+    for (const p of pages) {
+      const b = document.createElement('button');
+      b.className = 'icon-btn' + (p.id === active ? ' active' : '');
+      b.title = p.title;
+      if (p.icon) {
+        const svg = document.createElementNS(SVG, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        const path = document.createElementNS(SVG, 'path');
+        path.setAttribute('d', p.icon);
+        svg.appendChild(path);
+        b.appendChild(svg);
+      } else {
+        const s = document.createElement('span');
+        s.className = 'letter';
+        s.textContent = (p.title[0] || '?').toUpperCase();
+        b.appendChild(s);
+      }
+      b.onclick = () => cw.send('page:open', p.id);
+      box.appendChild(b);
+    }
+  }
+  cw.on('pages', renderPages);
+  const renderUpdate = (s) => { $('update').style.display = s && s.status === 'ready' ? '' : 'none'; };
+  $('update').onclick = () => cw.send('update:install');
+  cw.on('update:state', renderUpdate);
+  cw.invoke('update:state').then(renderUpdate);
+  cw.invoke('pages:get').then((r) => renderPages(r.pages, r.active));
+</script>
+</body>
+</html>

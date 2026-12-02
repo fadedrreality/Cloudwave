@@ -1,0 +1,8 @@
+{
+  "id": "lyrics",
+  "name": "Lyrics",
+  "version": "1.0.0",
+  "description": "A Lyrics page with synced, auto-scrolling lyrics from lrclib.net.",
+  "author": "Cloudwave",
+  "main": "main.js"
+}

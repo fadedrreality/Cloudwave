@@ -1,0 +1,66 @@
+/**
+ * @name Coffee
+ * @description Espresso browns and caramel
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#16110d 0%,#2b211a 55%,#d4a373 100%)
+ * @scheme dark
+ */
+
+/* Cloudwave's own UI */
+:root {
+  --cw-bg: #16110d;
+  --cw-surface: #1e1712;
+  --cw-surface-2: #2b211a;
+  --cw-border: #3a2d23;
+  --cw-text: #f1e6da;
+  --cw-muted: #b19f8c;
+  --cw-accent: #d4a373;
+  --cw-accent-text: #21140a;
+}
+
+/* SoundCloud's design variables */
+html.cw-sc body {
+  --background-surface-color: #16110d;
+  --surface-rgb: 22, 17, 13;
+  --background-highlight-color: #2b211a;
+  --highlight-color: #2b211a;
+  --highlight-rgb: 43, 33, 26;
+  --font-primary-color: #f1e6da;
+  --primary-color: #f1e6da;
+  --primary-rgb: 241, 230, 218;
+  --font-secondary-color: #b19f8c;
+  --secondary-color: #b19f8c;
+  --secondary-rgb: 177, 159, 140;
+  --link-color: #e6c29a;
+  --font-link-color: #e6c29a;
+  --link-standard-color: #e6c29a;
+  --link-standard-hover-color: #e6c29a;
+  --special-color: #d4a373;
+  --font-special-color: #d4a373;
+  --toggle-on-body-color: #d4a373;
+  --checkbox-checked-background-color: #d4a373;
+  --button-secondary-background-color: #2b211a;
+  --button-secondary-selected-font-color: #d4a373;
+  --button-tertiary-background-color: #16110d;
+  --button-tertiary-selected-active-font-color: #d4a373;
+  --input-default-background-color: #2b211a;
+  --input-focused-background-color: #2b211a;
+  --input-focused-border-color: #d4a373;
+  background: #16110d;
+}
+
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner {
+  background: #1e1712 !important;
+}
+html.cw-sc .playControls__bg { border-top: 1px solid #3a2d23 !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle {
+  background-color: #d4a373 !important;
+  border-color: #d4a373 !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #d4a373 !important;
+}

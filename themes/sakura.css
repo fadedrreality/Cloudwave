@@ -1,0 +1,31 @@
+/**
+ * @name Sakura
+ * @description Soft light theme with pink accents
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#fff5f8 0%,#ffd6e4 60%,#ec4899 100%)
+ * @scheme light
+ */
+
+:root {
+  --cw-bg: #fff7fa;
+  --cw-surface: #ffffff;
+  --cw-surface-2: #fde7ef;
+  --cw-border: #f6d3df;
+  --cw-text: #3a2430;
+  --cw-muted: #9a7383;
+  --cw-accent: #ec4899;
+  --cw-accent-text: #ffffff;
+}
+
+html.cw-sc body { background: #fff7fa; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle,
+html.cw-sc .sc-button-cta,
+html.cw-sc .sc-button-primary {
+  background-color: #ec4899 !important;
+  border-color: #ec4899 !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #ec4899 !important;
+}

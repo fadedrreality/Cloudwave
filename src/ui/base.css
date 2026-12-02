@@ -1,0 +1,50 @@
+/* Default variables for Cloudwave's own UI. Themes override these on :root. */
+:root {
+  --cw-bg: #101014;
+  --cw-surface: #18181f;
+  --cw-surface-2: #22222b;
+  --cw-border: #2c2c36;
+  --cw-text: #f2f2f5;
+  --cw-muted: #9a9aa8;
+  --cw-accent: #ff5500;
+  --cw-accent-text: #ffffff;
+  --cw-radius: 10px;
+  --cw-font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--cw-bg); color: var(--cw-text); font: 13px/1.4 var(--cw-font); }
+button { font: inherit; color: inherit; }
+
+.icon-btn {
+  -webkit-app-region: no-drag;
+  display: inline-grid; place-items: center;
+  width: 32px; height: 32px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--cw-muted); cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.icon-btn:hover { background: var(--cw-surface-2); color: var(--cw-text); }
+.icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+.btn {
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--cw-border); background: var(--cw-surface-2);
+  padding: 7px 12px; border-radius: 8px; cursor: pointer;
+}
+.btn:hover { border-color: var(--cw-muted); }
+.btn.primary { background: var(--cw-accent); border-color: var(--cw-accent); color: var(--cw-accent-text); }
+
+/* toggle switch */
+.switch { position: relative; width: 38px; height: 22px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch span {
+  position: absolute; inset: 0; border-radius: 999px; background: var(--cw-border);
+  cursor: pointer; transition: background .15s;
+}
+.switch span::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; transition: transform .15s;
+}
+.switch input:checked + span { background: var(--cw-accent); }
+.switch input:checked + span::after { transform: translateX(16px); }
+.switch input:focus-visible + span { outline: 2px solid var(--cw-accent); outline-offset: 2px; }

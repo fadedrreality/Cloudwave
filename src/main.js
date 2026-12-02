@@ -1,0 +1,668 @@
+// Cloudwave main process.
+// Window layout: a frameless BaseWindow holding two views —
+//   bar: our own title bar (local HTML, themeable, player controls)
+//   sc:  soundcloud.com, with a preload that exposes the extension API
+const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme } = require('electron');
+const path = require('path');
+const store = require('./store');
+const content = require('./content');
+const rpc = require('./rpc');
+const adblock = require('./adblock');
+const marketplace = require('./marketplace');
+const updater = require('./updater');
+const vault = require('./token-vault');
+
+const SC_HOME = 'https://soundcloud.com/';
+const BAR_HEIGHT = 44;
+const DEV = process.argv.includes('--dev');
+const APP_ICON = path.join(__dirname, '..', 'assets', 'icon-256.png');
+const SHELL_DIR = path.join(__dirname, 'shell');
+
+// `npm run dev`: lets scripts/inspect.js drive the app over the DevTools protocol (localhost only).
+if (DEV) app.commandLine.appendSwitch('remote-debugging-port', '9229');
+
+// Look like a normal Chrome so sign-in providers don't reject the embedded browser.
+app.userAgentFallback = app.userAgentFallback.replace(/\s(cloudwave|Electron)\/\S+/gi, '');
+
+let win = null;
+let bar = null;
+let sc = null;
+let settingsWin = null;
+let nowPlaying = null;
+const scCssKeys = []; // insertCSS keys for the current SoundCloud page load
+let scLoadFailed = false; // offline / error page: show our own title bar so the window stays usable
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+  app.whenReady().then(start);
+}
+
+async function start() {
+  // Installed app: splash + update check first (an update restarts the app from here).
+  const splash = await updater.runLaunchCheck();
+  await waitForWidevine();
+  store.load();
+  content.ensureDirs();
+  rpc.on('status', (s) => {
+    if (DEV) console.log(`[discord] ${s}`);
+    broadcastUi('rpc:status', s);
+  });
+  rpc.configure(store.get('rpc'));
+  nativeTheme.themeSource = content.getTheme(store.get('theme'))?.scheme || 'dark'; // dark before first paint
+  createMainWindow({ hidden: !!splash });
+  if (splash) {
+    // Swap the splash for the main window once SoundCloud has painted (or after 8s regardless).
+    const reveal = () => {
+      if (win && !win.isVisible()) win.show();
+      if (!splash.isDestroyed()) splash.close();
+    };
+    sc.webContents.once('dom-ready', () => setTimeout(reveal, 400));
+    setTimeout(reveal, 8000);
+  }
+  updater.on('state', (s) => broadcastUpdate(s));
+  updater.startBackgroundChecks();
+}
+
+function broadcastUpdate(s) {
+  broadcastUi('update:state', s);
+  if (sc && !sc.webContents.isDestroyed()) sc.webContents.send('update:state', s);
+}
+
+// Some SoundCloud tracks (mostly major labels) are DRM-protected with Widevine.
+// The castlabs Electron build ships Widevine as a component that downloads on first run;
+// stock Electron has no `components` export and can't play those tracks.
+async function waitForWidevine() {
+  const { components } = require('electron');
+  if (!components) {
+    console.warn('[cloudwave] Widevine not available: DRM-protected tracks will not play (see README).');
+    return;
+  }
+  try {
+    await components.whenReady();
+    console.log('[cloudwave] Widevine ready:', components.status());
+  } catch (e) {
+    console.error('[cloudwave] Widevine failed to load:', e);
+  }
+}
+
+// ---------------------------------------------------------------- windows
+
+function createMainWindow({ hidden = false } = {}) {
+  const ws = store.get('window');
+  win = new BaseWindow({
+    show: !hidden,
+    width: ws.width,
+    height: ws.height,
+    x: ws.x,
+    y: ws.y,
+    minWidth: 960,
+    minHeight: 600,
+    frame: false,
+    backgroundColor: '#101014',
+    title: 'Cloudwave',
+    icon: APP_ICON,
+  });
+  if (ws.maximized) win.maximize();
+
+  bar = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, 'preload-ui.js'), contextIsolation: true, sandbox: true },
+  });
+  sc = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, 'preload-sc.js'), contextIsolation: true, sandbox: true },
+  });
+  sc.setBackgroundColor('#101014');
+  win.contentView.addChildView(sc);
+  win.contentView.addChildView(bar);
+  layout();
+
+  win.on('resize', layout);
+  const sendWinState = () => {
+    const st = { maximized: win.isMaximized() };
+    for (const v of [bar, sc]) if (v && !v.webContents.isDestroyed()) v.webContents.send('win:state', st);
+  };
+  win.on('maximize', sendWinState);
+  win.on('unmaximize', sendWinState);
+  win.on('close', saveWindowState);
+  win.on('closed', () => {
+    for (const v of [bar, sc]) if (v && !v.webContents.isDestroyed()) v.webContents.close();
+    win = bar = sc = null;
+    if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close();
+  });
+
+  bar.webContents.loadFile(path.join(__dirname, 'ui', 'titlebar.html'));
+  setupSoundCloudView();
+  // Before the first request: ad blocker on (so no ads slip through) and the login restored from
+  // the encrypted vault.
+  const ses = sc.webContents.session;
+  Promise.allSettled([
+    adblock.setEnabled(ses, store.get('adblock')),
+    vault.init(ses).catch((e) => console.error('[vault]', e)),
+  ]).finally(() => sc && sc.webContents.loadURL(SC_HOME));
+
+  for (const wc of [bar.webContents, sc.webContents]) wc.on('before-input-event', handleShortcuts);
+}
+
+// ---------------------------------------------------------------- layouts
+// "classic": our title bar on top of SoundCloud's own interface.
+// "dock" / "float" / "panel": SoundCloud's header and player are hidden and Cloudwave's own
+// shell (src/shell) draws the navigation, player and window controls inside the page.
+
+function currentLayout() {
+  const chosen = store.get('layout');
+  if (content.LAYOUTS.includes(chosen)) return chosen;
+  return content.getTheme(store.get('theme'))?.layout || 'classic';
+}
+
+function usesShell() {
+  return currentLayout() !== 'classic' && !scLoadFailed;
+}
+
+function layout() {
+  if (!win) return;
+  const [width, height] = win.getContentSize();
+  const top = usesShell() ? 0 : BAR_HEIGHT;
+  bar.setVisible(top > 0);
+  bar.setBounds({ x: 0, y: 0, width, height: BAR_HEIGHT });
+  sc.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) });
+}
+
+async function applyLayout() {
+  layout();
+  sc?.webContents.send('shell:layout', usesShell() ? currentLayout() : 'classic');
+}
+
+ipcMain.on('shell:getLayout', (e) => {
+  e.returnValue = usesShell() ? currentLayout() : 'classic';
+});
+
+const readShell = (f) => require('fs').readFileSync(path.join(SHELL_DIR, f), 'utf8');
+
+async function injectShell() {
+  const wc = sc.webContents;
+  // The page-level rules only act while <html> has the cw-shell class, so they're inert in classic.
+  scCssKeys.push({ kind: 'shell', key: await wc.insertCSS(readShell('page.css')) });
+  const code =
+    `(function(css){
+${readShell('shell.js')}
+})(${JSON.stringify(readShell('shell.css'))});
+` +
+    '//# sourceURL=cloudwave-shell://shell.js';
+  // Not awaited: executeJavaScript can wait for the whole page to finish loading.
+  wc.executeJavaScript(code).catch((e) => console.error('[shell]', e));
+}
+
+function saveWindowState() {
+  if (!win) return;
+  const maximized = win.isMaximized();
+  const b = win.getNormalBounds();
+  store.set('window', { width: b.width, height: b.height, x: b.x, y: b.y, maximized });
+  store.flush();
+}
+
+function setupSoundCloudView() {
+  const wc = sc.webContents;
+
+  wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return; // -3 = aborted (normal during navigation)
+    scLoadFailed = true;
+    layout();
+  });
+  wc.on('did-start-loading', () => {
+    if (!scLoadFailed) return;
+    scLoadFailed = false;
+    layout();
+  });
+
+  wc.on('dom-ready', async () => {
+    scCssKeys.length = 0;
+    extPages = []; // the page reloaded, so extensions register their pages again
+    activePage = null;
+    broadcastUi('pages', extPages, activePage);
+    await applyThemeToSoundCloud();
+    await injectShell();
+    await injectExtensions();
+  });
+
+  wc.on('page-title-updated', () => updateWindowTitle());
+
+  // Track pages load in a same-site iframe (soundcloud.com/n/...); give it the theme too.
+  wc.on('did-frame-finish-load', (_e, isMainFrame, processId, routingId) => {
+    if (isMainFrame) return;
+    const { webFrameMain } = require('electron');
+    const frame = webFrameMain.fromId(processId, routingId);
+    if (frame && /^https:\/\/soundcloud\.com\/n\//.test(frame.url)) themeFrame(frame);
+  });
+
+  if (DEV) {
+    // `npm run dev`: print the page's warnings/errors and failed media/API requests.
+    wc.on('console-message', (e) => {
+      if (e.level === 'warning' || e.level === 'error') console.log(`[sc:${e.level}] ${e.message}`);
+    });
+    wc.session.webRequest.onErrorOccurred(
+      { urls: ['*://*.sndcdn.com/*', '*://*.soundcloud.com/*', '*://*.soundcloud.cloud/*'] },
+      (d) => {
+        if (d.error === 'net::ERR_ABORTED' || /\/audio-ads\b|deploy-health/.test(d.url)) return;
+        console.log(`[net] ${d.error} ${d.method} ${d.url.slice(0, 160)}`);
+      }
+    );
+    // Requests that reached a server but were refused (e.g. a DRM licence denied).
+    wc.session.webRequest.onCompleted({ urls: ['<all_urls>'] }, (d) => {
+      if (d.statusCode >= 400) console.log(`[http ${d.statusCode}] ${d.method} ${d.url.slice(0, 160)}`);
+    });
+  }
+
+  wc.setWindowOpenHandler(popupRules(wc, true));
+  wc.on('did-create-window', (child) => watchAuthPopup(child));
+}
+
+// ---------------------------------------------------------------- sign-in
+// SoundCloud's own sign-in (email, Apple, Facebook) runs in a normal in-app popup.
+// Google refuses sign-in inside embedded browsers by design, so when the popup heads
+// to Google we close it and explain the options instead of showing Google's error.
+
+const GOOGLE = /(^|\.)google\.com$/;
+const AUTH_HOSTS = /(^|\.)(soundcloud\.com|apple\.com|facebook\.com)$/;
+const POPUP = {
+  action: 'allow',
+  overrideBrowserWindowOptions: { autoHideMenuBar: true, width: 520, height: 720, backgroundColor: '#ffffff' },
+};
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}
+
+function popupRules(wc, isMainView) {
+  return ({ url, disposition }) => {
+    // The sign-in popup opens blank and is navigated afterwards.
+    if (!url || url === 'about:blank') return POPUP;
+    const host = hostOf(url);
+    if (!host) return { action: 'deny' };
+    if (GOOGLE.test(host)) {
+      showSignInHelp();
+      return { action: 'deny' };
+    }
+    const isPopup = disposition === 'new-window'; // window.open with features, not a target=_blank link
+    if (AUTH_HOSTS.test(host) && (isPopup || !/^(www\.|m\.)?soundcloud\.com$/.test(host))) return POPUP;
+    // Plain soundcloud.com links opening "in a new tab": show them in the main view.
+    if (isMainView && /^(www\.|m\.)?soundcloud\.com$/.test(host)) {
+      wc.loadURL(url);
+      return { action: 'deny' };
+    }
+    if (url.startsWith('https:') || url.startsWith('http:')) shell.openExternal(url);
+    return { action: 'deny' };
+  };
+}
+
+function watchAuthPopup(child) {
+  const wc = child.webContents;
+  const toGoogle = (url) => {
+    if (!GOOGLE.test(hostOf(url))) return false;
+    if (!child.isDestroyed()) child.close();
+    showSignInHelp();
+    return true;
+  };
+  wc.on('will-navigate', (e) => toGoogle(e.url) && e.preventDefault());
+  wc.on('will-redirect', (e) => toGoogle(e.url) && e.preventDefault());
+  wc.on('did-start-navigation', (e) => toGoogle(e.url));
+  wc.setWindowOpenHandler(popupRules(wc, false));
+  wc.on('did-create-window', (grandchild) => watchAuthPopup(grandchild));
+}
+
+let signinWin = null;
+
+function showSignInHelp() {
+  if (signinWin && !signinWin.isDestroyed()) {
+    signinWin.focus();
+    return;
+  }
+  signinWin = new BrowserWindow({
+    width: 560,
+    height: 640,
+    resizable: false,
+    parent: win || undefined,
+    frame: false,
+    backgroundColor: '#101014',
+    title: 'Sign in to SoundCloud',
+    show: false,
+    webPreferences: { preload: path.join(__dirname, 'preload-ui.js'), contextIsolation: true, sandbox: true },
+  });
+  signinWin.loadFile(path.join(__dirname, 'ui', 'signin.html'));
+  signinWin.once('ready-to-show', () => signinWin.show());
+  signinWin.on('closed', () => (signinWin = null));
+}
+
+// Open SoundCloud's own sign-in dialog inside the app.
+ipcMain.on('auth:open', () => {
+  if (signinWin && !signinWin.isDestroyed()) signinWin.close();
+  sc?.webContents.send('player:cmd', 'signin');
+  win?.focus();
+});
+ipcMain.on('auth:browser', () => shell.openExternal('https://soundcloud.com/'));
+ipcMain.on('auth:help', showSignInHelp);
+
+// Pull the token out of whatever got pasted: the bare value, "oauth_token=...",
+// a whole copied DevTools row (tab-separated), quotes, URL-encoding, stray whitespace.
+function extractToken(raw) {
+  let text = String(raw || '');
+  try {
+    text = decodeURIComponent(text);
+  } catch {}
+  // Newer SoundCloud tokens are JWTs (eyJ...); older ones look like 2-123456-123456789-AbCdEf
+  const jwt = /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.exec(text);
+  if (jwt) return jwt[0];
+  const legacy = /\b\d-\d+-\d+-[A-Za-z0-9]+\b/.exec(text);
+  if (legacy) return legacy[0];
+  // Otherwise take the longest token-ish chunk after removing the cookie name.
+  const parts = text
+    .replace(/oauth_token/gi, ' ')
+    .split(/[\s"'=:;,]+/)
+    .filter((p) => /^[A-Za-z0-9._~+/-]{16,4096}$/.test(p) && !/soundcloud\.com$/i.test(p));
+  return parts.sort((a, b) => b.length - a.length)[0] || null;
+}
+
+ipcMain.handle('auth:setToken', async (_e, raw) => {
+  const token = extractToken(raw);
+  if (!token) {
+    return { ok: false, error: "Couldn't find a token in that. Copy only the Value cell of the oauth_token row." };
+  }
+  await vault.setToken(token); // stored encrypted, given to SoundCloud in memory only
+  sc.webContents.loadURL(SC_HOME);
+  setTimeout(() => signinWin && !signinWin.isDestroyed() && signinWin.close(), 600);
+  return { ok: true };
+});
+
+ipcMain.handle('auth:signOut', async () => {
+  await vault.clear();
+  sc.webContents.loadURL(SC_HOME);
+});
+
+function openSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.focus();
+    return;
+  }
+  settingsWin = new BrowserWindow({
+    width: 880,
+    height: 640,
+    minWidth: 720,
+    minHeight: 480,
+    parent: win || undefined,
+    frame: false,
+    backgroundColor: '#101014',
+    title: 'Cloudwave Settings',
+    show: false,
+    webPreferences: { preload: path.join(__dirname, 'preload-ui.js'), contextIsolation: true, sandbox: true },
+  });
+  settingsWin.loadFile(path.join(__dirname, 'ui', 'settings.html'));
+  settingsWin.once('ready-to-show', () => settingsWin.show());
+  settingsWin.webContents.on('before-input-event', handleShortcuts);
+  settingsWin.on('closed', () => (settingsWin = null));
+}
+
+function handleShortcuts(event, input) {
+  if (input.type !== 'keyDown') return;
+  const ctrl = input.control || input.meta;
+  if (ctrl && input.key === ',') {
+    event.preventDefault();
+    openSettings();
+  } else if (input.key === 'F12' || (ctrl && input.shift && input.key.toLowerCase() === 'i')) {
+    event.preventDefault();
+    sc?.webContents.openDevTools({ mode: 'detach' });
+  } else if (ctrl && input.key.toLowerCase() === 'r' && !input.shift) {
+    event.preventDefault();
+    sc?.webContents.reload();
+  } else if (input.alt && input.key === 'ArrowLeft') {
+    sc?.webContents.navigationHistory.goBack();
+  } else if (input.alt && input.key === 'ArrowRight') {
+    sc?.webContents.navigationHistory.goForward();
+  }
+}
+
+// ---------------------------------------------------------------- themes & extensions
+
+function currentThemeCss() {
+  const theme = content.getTheme(store.get('theme'));
+  return theme ? theme.css : '';
+}
+
+// Same-origin SoundCloud iframes (track pages): insertCSS only reaches the main frame, so add a
+// <style> there. The theme's rules are scoped to html.cw-sc, so mark that frame's root as well.
+function themeFrame(frame) {
+  const css = `${currentThemeCss()}
+${readShell('frame.css')}`;
+  const code =
+    `(function(css){var r=document.documentElement;if(!r)return;r.classList.add('cw-sc');` +
+    `var s=document.getElementById('cw-frame-theme');if(!s){s=document.createElement('style');s.id='cw-frame-theme';` +
+    `(document.head||r).appendChild(s);}s.textContent=css;})(${JSON.stringify(css)});`;
+  frame.executeJavaScript(code).catch(() => {});
+}
+
+function themeAllFrames() {
+  if (!sc) return;
+  for (const frame of sc.webContents.mainFrame.framesInSubtree) {
+    if (frame !== sc.webContents.mainFrame && /^https:\/\/soundcloud\.com\/n\//.test(frame.url)) themeFrame(frame);
+  }
+}
+
+async function applyThemeToSoundCloud() {
+  // SoundCloud follows prefers-color-scheme, so this switches its native dark/light mode.
+  nativeTheme.themeSource = content.getTheme(store.get('theme'))?.scheme || 'dark';
+  if (!sc) return;
+  const wc = sc.webContents;
+  const old = scCssKeys.find((k) => k.kind === 'theme');
+  if (old) {
+    await wc.removeInsertedCSS(old.key).catch(() => {});
+    scCssKeys.splice(scCssKeys.indexOf(old), 1);
+  }
+  const css = currentThemeCss();
+  if (DEV) console.log(`[theme] ${store.get('theme')} (${css.length} chars, layout ${currentLayout()})`);
+  if (css) scCssKeys.push({ kind: 'theme', key: await wc.insertCSS(css) });
+  themeAllFrames();
+}
+
+function isExtensionEnabled(ext) {
+  const v = store.get('extensions')[ext.id];
+  return typeof v === 'boolean' ? v : ext.enabledByDefault;
+}
+
+async function injectExtensions() {
+  const wc = sc.webContents;
+  for (const ext of content.listExtensions()) {
+    if (!isExtensionEnabled(ext)) continue;
+    if (ext.css) scCssKeys.push({ kind: 'ext', key: await wc.insertCSS(ext.css) });
+    if (ext.js) {
+      const id = JSON.stringify(ext.id);
+      const code =
+        `(function(){try{(function(cloudwave){\n${ext.js}\n})(window.cloudwave.forExtension(${id}));}` +
+        `catch(e){console.error('[cloudwave] extension ' + ${id} + ' crashed:', e);}})();\n` +
+        `//# sourceURL=cloudwave-ext://${ext.id}/${ext.main}`;
+      wc.executeJavaScript(code).catch((e) => console.error(`[extensions] ${ext.id}:`, e));
+    }
+  }
+}
+
+function broadcastUi(channel, ...args) {
+  for (const w of [bar?.webContents, settingsWin?.webContents]) {
+    if (w && !w.isDestroyed()) w.send(channel, ...args);
+  }
+}
+
+function updateWindowTitle() {
+  if (!win) return;
+  win.setTitle(nowPlaying?.title ? `${nowPlaying.title} · ${nowPlaying.artist} — Cloudwave` : 'Cloudwave');
+}
+
+// ---------------------------------------------------------------- IPC
+
+ipcMain.on('win:minimize', () => win?.minimize());
+ipcMain.on('win:maximize', () => (win?.isMaximized() ? win.unmaximize() : win?.maximize()));
+ipcMain.on('win:close', (e) => {
+  const sender = BrowserWindow.fromWebContents(e.sender);
+  if (sender && (sender === settingsWin || sender === signinWin)) sender.close();
+  else win?.close();
+});
+
+ipcMain.on('nav', (_e, action) => {
+  if (!sc) return;
+  const h = sc.webContents.navigationHistory;
+  if (action === 'back' && h.canGoBack()) h.goBack();
+  else if (action === 'forward' && h.canGoForward()) h.goForward();
+  else if (action === 'reload') sc.webContents.reload();
+  else if (action === 'home') sc.webContents.send('player:cmd', 'home');
+  else if (action === 'devtools') sc.webContents.openDevTools({ mode: 'detach' });
+});
+
+const PLAYER_CMDS = new Set(['toggle', 'play', 'pause', 'next', 'prev', 'like', 'openTrack', 'signin']);
+ipcMain.on('player:cmd', (_e, cmd) => {
+  if (PLAYER_CMDS.has(cmd)) sc?.webContents.send('player:cmd', cmd);
+});
+
+ipcMain.on('np:update', (e, data) => {
+  if (!sc || e.sender !== sc.webContents) return;
+  nowPlaying = data;
+  rpc.update(data);
+  broadcastUi('np', data);
+  updateWindowTitle();
+});
+
+// ---- extension pages (registered inside the SoundCloud view, buttons live in the title bar)
+let extPages = [];
+let activePage = null;
+
+ipcMain.on('pages:update', (e, list) => {
+  if (!sc || e.sender !== sc.webContents || !Array.isArray(list)) return;
+  extPages = list.slice(0, 20).map((p) => ({ id: String(p.id), title: String(p.title), icon: String(p.icon || '') }));
+  broadcastUi('pages', extPages, activePage);
+});
+ipcMain.on('pages:active', (e, id) => {
+  if (!sc || e.sender !== sc.webContents) return;
+  activePage = id || null;
+  broadcastUi('pages', extPages, activePage);
+});
+ipcMain.handle('pages:get', () => ({ pages: extPages, active: activePage }));
+ipcMain.on('page:open', (_e, id) => sc?.webContents.send('page:open', String(id)));
+
+// ---- network access for extensions: HTTPS GET only, size- and time-limited
+ipcMain.handle('ext:fetch', async (e, url, as) => {
+  if (!sc || e.sender !== sc.webContents) throw new Error('not allowed');
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new Error('invalid URL');
+  }
+  if (u.protocol !== 'https:') throw new Error('only https:// URLs are allowed');
+  const res = await fetch(u, {
+    headers: { 'User-Agent': 'Cloudwave/0.1 (desktop SoundCloud client)' },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  if (text.length > 2_000_000) throw new Error('response too large');
+  return as === 'text' ? text : JSON.parse(text);
+});
+
+// ---- theme marketplace
+ipcMain.handle('market:gallery', () => marketplace.gallery());
+ipcMain.handle('market:community', (_e, refresh) => marketplace.community({ refresh: !!refresh }));
+ipcMain.handle('market:install', async (_e, item) => {
+  if (!item || typeof item !== 'object') throw new Error('bad request');
+  return marketplace.install({
+    source: String(item.source),
+    id: String(item.id || ''),
+    name: String(item.name || ''),
+    url: String(item.url || ''),
+  });
+});
+ipcMain.handle('market:uninstall', async (_e, themeId) => {
+  marketplace.uninstall(themeId);
+  if (store.get('theme') === themeId) {
+    store.set('theme', 'builtin:midnight');
+    await applyThemeToSoundCloud();
+    broadcastUi('theme:changed', currentThemeCss());
+    await applyLayout();
+  }
+  return store.get();
+});
+ipcMain.handle('rpc:info', () => ({ hasDefaultId: rpc.hasDefaultId() }));
+
+ipcMain.on('settings:open', openSettings);
+ipcMain.handle('np:get', () => nowPlaying);
+ipcMain.handle('settings:get', () => store.get());
+ipcMain.handle('theme:css', () => currentThemeCss());
+ipcMain.handle('rpc:status', () => rpc.status());
+
+ipcMain.handle('layout:get', () => ({ chosen: store.get('layout'), effective: currentLayout() }));
+ipcMain.handle('themes:list', () =>
+  content.listThemes().map(({ css, ...t }) => t) // the UI doesn't need the CSS itself
+);
+ipcMain.handle('extensions:list', () =>
+  content.listExtensions().map(({ js, css, ...ext }) => ({ ...ext, enabled: isExtensionEnabled(ext), hasCss: !!css, hasJs: !!js }))
+);
+
+ipcMain.handle('settings:set', async (_e, key, value) => {
+  if (key === 'theme' && typeof value === 'string') {
+    store.set('theme', value);
+    await applyThemeToSoundCloud();
+    broadcastUi('theme:changed', currentThemeCss());
+    await applyLayout();
+  } else if (key === 'layout' && (value === 'auto' || content.LAYOUTS.includes(value))) {
+    store.set('layout', value);
+    await applyLayout();
+  } else if (key === 'adblock' && typeof value === 'boolean') {
+    store.set('adblock', value);
+    if (sc) {
+      await adblock.setEnabled(sc.webContents.session, value);
+      sc.webContents.reload();
+    }
+  } else if (/^extensions\.[a-z0-9._-]+$/.test(key) && typeof value === 'boolean') {
+    store.set(key, value);
+  } else if (/^rpc\.(enabled|showPaused|showButton)$/.test(key) && typeof value === 'boolean') {
+    store.set(key, value);
+    rpc.configure(store.get('rpc'));
+  } else if (key === 'rpc.clientId' && typeof value === 'string') {
+    store.set(key, value.trim());
+    rpc.configure(store.get('rpc'));
+  } else {
+    throw new Error(`Unknown setting: ${key}`);
+  }
+  return store.get();
+});
+
+ipcMain.handle('folder:open', (_e, kind) => {
+  if (kind === 'themes' || kind === 'extensions') return shell.openPath(content.userDir(kind));
+});
+
+ipcMain.handle('content:reload', async (_e, kind) => {
+  if (kind === 'themes') {
+    await applyThemeToSoundCloud();
+    broadcastUi('theme:changed', currentThemeCss());
+    await applyLayout();
+  } else if (kind === 'extensions') {
+    sc?.webContents.reload(); // simplest way to unload old extension code
+  }
+});
+
+ipcMain.on('open-external', (_e, url) => {
+  if (typeof url === 'string' && /^https:\/\//.test(url)) shell.openExternal(url);
+});
+
+// ---------------------------------------------------------------- lifecycle
+
+app.on('window-all-closed', () => {
+  rpc.shutdown();
+  store.flush();
+  app.quit();
+});
+
+if (DEV) app.on('ready', () => console.log('[cloudwave] dev mode'));

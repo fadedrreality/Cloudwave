@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Signing in with Google</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  body { display: grid; grid-template-rows: 40px 1fr; overflow: hidden; }
+  .top {
+    -webkit-app-region: drag; display: flex; align-items: center; justify-content: space-between;
+    padding-left: 16px; background: var(--cw-surface); border-bottom: 1px solid var(--cw-border); font-weight: 600;
+  }
+  .top button { -webkit-app-region: no-drag; width: 46px; height: 40px; border: 0; background: transparent; color: var(--cw-muted); cursor: pointer; }
+  .top button:hover { background: #e81123; color: #fff; }
+  main { padding: 22px 26px; overflow-y: auto; }
+  h2 { margin: 0 0 6px; font-size: 19px; }
+  .sub { color: var(--cw-muted); margin: 0 0 18px; }
+  .card { border: 1px solid var(--cw-border); background: var(--cw-surface); border-radius: var(--cw-radius); padding: 16px 18px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  .pill { font-size: 11px; font-weight: 600; color: var(--cw-accent-text); background: var(--cw-accent); padding: 2px 8px; border-radius: 999px; }
+  ol { margin: 0 0 12px; padding-left: 20px; } ol li { margin-bottom: 5px; }
+  .muted { color: var(--cw-muted); }
+  kbd, code { background: var(--cw-surface-2); border: 1px solid var(--cw-border); padding: 1px 6px; border-radius: 5px; font-size: 12px; }
+  details summary { cursor: pointer; color: var(--cw-muted); }
+  details[open] summary { margin-bottom: 10px; color: var(--cw-text); }
+  input[type=password], input[type=text] {
+    width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--cw-border);
+    background: var(--cw-bg); color: var(--cw-text); font: 12px ui-monospace, Consolas, monospace;
+  }
+  input:focus { outline: none; border-color: var(--cw-accent); }
+  .row { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .msg { min-height: 18px; margin-top: 8px; }
+  .msg.err { color: #f87171; } .msg.ok { color: #4ade80; }
+</style>
+</head>
+<body>
+<div class="top"><span>Signing in with Google</span><button id="close" title="Close">✕</button></div>
+<main>
+  <h2>Google doesn't allow sign-in inside apps</h2>
+  <p class="sub">That's Google's rule for every desktop app like this one, not something wrong with your account.
+    There's an easy way around it that you only do once.</p>
+
+  <div class="card">
+    <h3>Use your Gmail with a SoundCloud password <span class="pill">Recommended</span></h3>
+    <ol>
+      <li>Click <b>Continue</b> below to open SoundCloud's sign-in.</li>
+      <li>Type your <b>Gmail address</b> (don't click the Google button).</li>
+      <li>First time only: choose <b>Forgot password?</b> and set a password from the email SoundCloud sends you.</li>
+      <li>Sign in with your Gmail and that password. It's the same account, and Cloudwave keeps you signed in.</li>
+    </ol>
+    <button class="btn primary" id="continue">Continue</button>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Advanced: copy your sign-in from your browser</summary>
+      <ol class="muted">
+        <li>Sign in at soundcloud.com in your browser. <a href="#" id="browser">Open it</a></li>
+        <li>Press <kbd>F12</kbd> → <b>Application</b> → <b>Cookies</b> → <code>https://soundcloud.com</code>, and copy the value of <code>oauth_token</code>.</li>
+        <li>Paste it here. Never share it with anyone.</li>
+      </ol>
+      <input id="token" type="password" placeholder="eyJraWQiOi… (a long value)" spellcheck="false" autocomplete="off">
+      <div class="row"><button class="btn" id="go">Use this sign-in</button></div>
+      <div class="msg" id="msg"></div>
+    </details>
+  </div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('close').onclick = () => cw.send('win:close');
+  $('continue').onclick = () => cw.send('auth:open');
+  $('browser').onclick = (e) => { e.preventDefault(); cw.send('auth:browser'); };
+  async function go() {
+    const r = await cw.invoke('auth:setToken', $('token').value);
+    $('msg').className = 'msg ' + (r.ok ? 'ok' : 'err');
+    $('msg').textContent = r.ok ? 'Signed in! Reloading SoundCloud…' : r.error;
+  }
+  $('go').onclick = go;
+  $('token').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+</script>
+</body>
+</html>

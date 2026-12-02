@@ -1,0 +1,61 @@
+/**
+ * @name Graphite
+ * @description Sidebar, top search and a full-width player. Clean neutral grays with a hot orange accent
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#0f1012 0%,#212328 50%,#ff6a1a 80%,#ff2d6f 100%)
+ * @scheme dark
+ * @layout dock
+ */
+
+/* Cloudwave's UI: title bar, settings, and the dock layout shell */
+:root {
+  --cw-bg: #0f1012;
+  --cw-surface: #16171a;
+  --cw-surface-2: #212328;
+  --cw-border: #2a2c32;
+  --cw-text: #f1f2f4;
+  --cw-muted: #8e939c;
+  --cw-accent: #ff6a1a;
+  --cw-accent-2: #ff2d6f;
+  --cw-accent-text: #ffffff;
+}
+
+/* SoundCloud's own design variables, so the pages match */
+html.cw-sc body {
+  --background-surface-color: #0f1012;
+  --surface-rgb: 15, 16, 18;
+  --background-highlight-color: #212328;
+  --highlight-color: #212328;
+  --highlight-rgb: 33, 35, 40;
+  --font-primary-color: #f1f2f4;
+  --primary-color: #f1f2f4;
+  --primary-rgb: 241, 242, 244;
+  --font-secondary-color: #8e939c;
+  --secondary-color: #8e939c;
+  --secondary-rgb: 142, 147, 156;
+  --link-color: #ff8f57;
+  --font-link-color: #ff8f57;
+  --link-standard-color: #ff8f57;
+  --link-standard-hover-color: #ff8f57;
+  --special-color: #ff6a1a;
+  --font-special-color: #ff6a1a;
+  --toggle-on-body-color: #ff6a1a;
+  --checkbox-checked-background-color: #ff6a1a;
+  --button-secondary-background-color: #212328;
+  --button-secondary-selected-font-color: #ff6a1a;
+  --button-tertiary-background-color: #0f1012;
+  --button-tertiary-selected-active-font-color: #ff6a1a;
+  --input-default-background-color: #212328;
+  --input-focused-background-color: #212328;
+  --input-focused-border-color: #ff6a1a;
+  background: #0f1012;
+}
+
+/* Classic layout fallback (if you pick "Classic" in Settings → Layout) */
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner { background: #16171a !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle { background-color: #ff6a1a !important; border-color: #ff6a1a !important; }
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label { color: #ff6a1a !important; }

@@ -1,0 +1,66 @@
+/**
+ * @name OLED
+ * @description Pure black for OLED screens, white accents
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#000000 0%,#141414 55%,#ffffff 100%)
+ * @scheme dark
+ */
+
+/* Cloudwave's own UI */
+:root {
+  --cw-bg: #000000;
+  --cw-surface: #000000;
+  --cw-surface-2: #141414;
+  --cw-border: #1f1f1f;
+  --cw-text: #ffffff;
+  --cw-muted: #8a8a8a;
+  --cw-accent: #ffffff;
+  --cw-accent-text: #000000;
+}
+
+/* SoundCloud's design variables */
+html.cw-sc body {
+  --background-surface-color: #000000;
+  --surface-rgb: 0, 0, 0;
+  --background-highlight-color: #141414;
+  --highlight-color: #141414;
+  --highlight-rgb: 20, 20, 20;
+  --font-primary-color: #ffffff;
+  --primary-color: #ffffff;
+  --primary-rgb: 255, 255, 255;
+  --font-secondary-color: #8a8a8a;
+  --secondary-color: #8a8a8a;
+  --secondary-rgb: 138, 138, 138;
+  --link-color: #d4d4d4;
+  --font-link-color: #d4d4d4;
+  --link-standard-color: #d4d4d4;
+  --link-standard-hover-color: #d4d4d4;
+  --special-color: #ffffff;
+  --font-special-color: #ffffff;
+  --toggle-on-body-color: #ffffff;
+  --checkbox-checked-background-color: #ffffff;
+  --button-secondary-background-color: #141414;
+  --button-secondary-selected-font-color: #ffffff;
+  --button-tertiary-background-color: #000000;
+  --button-tertiary-selected-active-font-color: #ffffff;
+  --input-default-background-color: #141414;
+  --input-focused-background-color: #141414;
+  --input-focused-border-color: #ffffff;
+  background: #000000;
+}
+
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner {
+  background: #000000 !important;
+}
+html.cw-sc .playControls__bg { border-top: 1px solid #1f1f1f !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle {
+  background-color: #ffffff !important;
+  border-color: #ffffff !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #ffffff !important;
+}

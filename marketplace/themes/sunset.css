@@ -1,0 +1,68 @@
+/**
+ * @name Sunset
+ * @description Dusky purple fading into peach
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#160f1f 0%,#2b1e3b 55%,#fb7185 100%)
+ * @scheme dark
+ */
+
+/* Cloudwave's own UI */
+:root {
+  --cw-bg: #160f1f;
+  --cw-surface: #1e152a;
+  --cw-surface-2: #2b1e3b;
+  --cw-border: #3b2a4f;
+  --cw-text: #f7ebf5;
+  --cw-muted: #b49cb8;
+  --cw-accent: #fb7185;
+  --cw-accent-text: #2a0710;
+}
+
+/* SoundCloud's design variables */
+html.cw-sc body {
+  --background-surface-color: #160f1f;
+  --surface-rgb: 22, 15, 31;
+  --background-highlight-color: #2b1e3b;
+  --highlight-color: #2b1e3b;
+  --highlight-rgb: 43, 30, 59;
+  --font-primary-color: #f7ebf5;
+  --primary-color: #f7ebf5;
+  --primary-rgb: 247, 235, 245;
+  --font-secondary-color: #b49cb8;
+  --secondary-color: #b49cb8;
+  --secondary-rgb: 180, 156, 184;
+  --link-color: #fdba74;
+  --font-link-color: #fdba74;
+  --link-standard-color: #fdba74;
+  --link-standard-hover-color: #fdba74;
+  --special-color: #fb7185;
+  --font-special-color: #fb7185;
+  --toggle-on-body-color: #fb7185;
+  --checkbox-checked-background-color: #fb7185;
+  --button-secondary-background-color: #2b1e3b;
+  --button-secondary-selected-font-color: #fb7185;
+  --button-tertiary-background-color: #160f1f;
+  --button-tertiary-selected-active-font-color: #fb7185;
+  --input-default-background-color: #2b1e3b;
+  --input-focused-background-color: #2b1e3b;
+  --input-focused-border-color: #fb7185;
+  background: #160f1f;
+}
+
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner {
+  background: #1e152a !important;
+}
+html.cw-sc .playControls__bg { border-top: 1px solid #3b2a4f !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle {
+  background-color: #fb7185 !important;
+  border-color: #fb7185 !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #fb7185 !important;
+}
+
+html.cw-sc .playbackTimeline__progressBar { background: linear-gradient(90deg,#a855f7,#fb7185,#fdba74) !important; }

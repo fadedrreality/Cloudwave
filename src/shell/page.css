@@ -1,0 +1,167 @@
+/* Page-level rules for Cloudwave layouts (dock / float / panel).
+   Everything is scoped to html.cw-shell, so nothing here applies in the classic layout.
+   The shell itself lives in a shadow root (shell.js + shell.css); these rules make room for it
+   and quiet down SoundCloud's own interface. */
+
+/* How much room the shell takes on each edge. The extension-page overlay and toasts use these too. */
+html.cw-layout-dock  { --cw-top: 56px; --cw-left: 240px; --cw-right: 0px;   --cw-bottom: 84px; }
+html.cw-layout-float { --cw-top: 64px; --cw-left: 0px;   --cw-right: 0px;   --cw-bottom: 108px; }
+html.cw-layout-panel { --cw-top: 48px; --cw-left: 72px;  --cw-right: 340px; --cw-bottom: 0px; }
+
+/* ---------- SoundCloud's own chrome: gone ---------- */
+html.cw-shell.cw-sc .header,
+html.cw-shell .announcements,
+html.cw-shell .skipToContent,
+html.cw-shell.cw-sc .playControls__panel,
+html.cw-shell .l-footer,
+html.cw-shell .footer,
+html.cw-shell .sidebarModule .mobileApps,
+html.cw-shell .l-sidebar-right .sidebarModule.mobileApps,
+html.cw-shell .l-product-banners,
+html.cw-shell .banner.m-promotion,
+html.cw-shell .sc-upsell,
+html.cw-shell .upsellBanner,
+html.cw-shell .goPlusUpsell,
+html.cw-shell .header__upsell,
+html.cw-shell .creatorUpsell,
+html.cw-shell .marketingBanner,
+html.cw-shell .oneTapSignIn,
+html.cw-shell #credential_picker_container {
+  display: none !important;
+}
+
+/* SoundCloud's player keeps running (it plays the audio and Cloudwave drives it), it's just
+   invisible. It must stay laid out so seeking can measure its timeline. */
+html.cw-shell.cw-sc .playControls { z-index: 1 !important; }
+/* Its slide-in transform would make it the containing block for the fixed queue drawer. */
+html.cw-shell.cw-sc .playControls,
+html.cw-shell.cw-sc .playControls__inner,
+html.cw-shell.cw-sc .playControls__wrapper,
+html.cw-shell.cw-sc .playControls__queue {
+  transform: none !important;
+  will-change: auto !important;
+  filter: none !important;
+  contain: none !important;
+}
+html.cw-shell.cw-sc .playControls,
+html.cw-shell.cw-sc .playControls__inner {
+  pointer-events: none !important;
+  background: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html.cw-shell.cw-sc .playControls__bg,
+html.cw-shell.cw-sc .playControls__elements { opacity: 0 !important; pointer-events: none !important; }
+/* ...except its "Next up" queue, which becomes a drawer on the right. */
+html.cw-shell.cw-sc .playControls .queue {
+  pointer-events: auto;
+  position: fixed !important;
+  top: calc(var(--cw-top) + 12px) !important;
+  bottom: calc(var(--cw-bottom) + 12px) !important;
+  right: calc(var(--cw-right) + 12px) !important;
+  left: auto !important;
+  width: 380px !important;
+  height: auto !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  background: var(--cw-surface, #18181f) !important;
+  border: 1px solid var(--cw-border, #2c2c36) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45) !important;
+  transform: translateX(calc(100% + 40px)) !important;
+  transition: transform .22s ease !important;
+  z-index: 1001 !important;
+}
+html.cw-shell.cw-sc .playControls .queue.m-visible { transform: none !important; }
+html.cw-shell.cw-sc .playControls .queue__panel { background: transparent !important; }
+html.cw-shell.cw-sc .playControls .queue__scrollable { height: calc(100% - 64px) !important; }
+html.cw-shell.cw-sc .playControls .queue__scrollableInner { height: 100% !important; }
+
+/* ---------- Make room for the shell ---------- */
+html.cw-shell { background: var(--cw-bg, #101014); }
+html.cw-shell body {
+  background: var(--cw-bg, #101014) !important;
+  min-width: 0 !important;
+}
+html.cw-shell #app {
+  padding: var(--cw-top) var(--cw-right) var(--cw-bottom) var(--cw-left);
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+html.cw-shell .l-container.l-content { padding-top: 12px !important; }
+
+/* Fluid content instead of SoundCloud's fixed 1240px column */
+html.cw-shell #app .l-container {
+  width: auto !important;
+  max-width: 1440px !important;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+html.cw-shell .l-fluid-fixed .l-main,
+html.cw-shell .l-fixed-fluid .l-main { width: auto !important; }
+
+/* Things SoundCloud pins under its (now hidden) header */
+html.cw-shell .l-fixed-top-one-column,
+html.cw-shell .l-fixed-top,
+html.cw-shell .sticky,
+html.cw-shell .fixed-top,
+html.cw-shell .userNetworkTop.fixed {
+  top: var(--cw-top) !important;
+}
+
+/* ---------- A cleaner content area ---------- */
+html.cw-shell .sc-artwork,
+html.cw-shell .image__full,
+html.cw-shell .image__rounded,
+html.cw-shell .playableTile__artwork,
+html.cw-shell .sound__coverArt .image span,
+html.cw-shell .playableTile__image {
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+html.cw-shell .sc-button {
+  border-radius: 999px !important;
+}
+html.cw-shell .sound.streamContext,
+html.cw-shell .soundList__item {
+  border-radius: 14px;
+}
+html.cw-shell .l-sidebar-right .sidebarModule {
+  border-radius: 14px;
+}
+
+/* Thin scrollbars */
+html.cw-shell ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.cw-shell ::-webkit-scrollbar-track { background: transparent; }
+html.cw-shell ::-webkit-scrollbar-thumb {
+  background: var(--cw-border, #2c2c36);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+html.cw-shell ::-webkit-scrollbar-thumb:hover { background-color: var(--cw-muted, #9a9aa8); }
+
+/* Float: no right sidebar clutter, content gets the whole width */
+html.cw-layout-float .l-sidebar-right { display: none !important; }
+html.cw-layout-float .l-main { width: auto !important; border-right: 0 !important; padding-right: 0 !important; }
+
+/* Panel: the now-playing panel replaces SoundCloud's right column */
+html.cw-layout-panel .l-sidebar-right { display: none !important; }
+html.cw-layout-panel .l-main { width: auto !important; border-right: 0 !important; padding-right: 0 !important; }
+
+/* ---------- Track pages ----------
+   SoundCloud's newer track pages render inside an iframe (.webiIframe) that it normally pins between
+   its header and player. Pin it into the content area instead. An iframe doesn't stretch from
+   top/bottom alone, so size it explicitly. */
+html.cw-shell body.crossfade-iframe-active .webiIframe {
+  position: fixed !important;
+  top: var(--cw-top) !important;
+  left: var(--cw-left) !important;
+  width: calc(100vw - var(--cw-left) - var(--cw-right)) !important;
+  height: calc(100vh - var(--cw-top) - var(--cw-bottom)) !important;
+  border: 0 !important;
+  z-index: 2 !important;
+  display: block !important;
+}

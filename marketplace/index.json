@@ -1,0 +1,122 @@
+[
+  {
+    "id": "forest",
+    "name": "Forest",
+    "description": "Mossy greens and warm moonlight",
+    "author": "Cloudwave",
+    "scheme": "dark",
+    "swatch": "linear-gradient(135deg,#0c1410 0%,#1a2a21 55%,#4ade80 100%)",
+    "colors": [
+      "#0c1410",
+      "#1a2a21",
+      "#e4efe6",
+      "#4ade80"
+    ],
+    "file": "themes/forest.css"
+  },
+  {
+    "id": "ember",
+    "name": "Ember",
+    "description": "Charcoal with glowing orange-red",
+    "author": "Cloudwave",
+    "scheme": "dark",
+    "swatch": "linear-gradient(135deg,#120c0a 0%,#2a1c17 55%,#f97316 100%)",
+    "colors": [
+      "#120c0a",
+      "#2a1c17",
+      "#f6e9e4",
+      "#f97316"
+    ],
+    "file": "themes/ember.css"
+  },
+  {
+    "id": "oled",
+    "name": "OLED",
+    "description": "Pure black for OLED screens, white accents",
+    "author": "Cloudwave",
+    "scheme": "dark",
+    "swatch": "linear-gradient(135deg,#000000 0%,#141414 55%,#ffffff 100%)",
+    "colors": [
+      "#000000",
+      "#141414",
+      "#ffffff",
+      "#ffffff"
+    ],
+    "file": "themes/oled.css"
+  },
+  {
+    "id": "neon",
+    "name": "Neon",
+    "description": "Late-night city: hot pink and electric cyan",
+    "author": "Cloudwave",
+    "scheme": "dark",
+    "swatch": "linear-gradient(135deg,#0a0714 0%,#1c1433 55%,#ff2d95 100%)",
+    "colors": [
+      "#0a0714",
+      "#1c1433",
+      "#f3eaff",
+      "#ff2d95"
+    ],
+    "file": "themes/neon.css"
+  },
+  {
+    "id": "frost",
+    "name": "Frost",
+    "description": "Cool arctic grays with icy blue",
+    "author": "Cloudwave",
+    "scheme": "dark",
+    "swatch": "linear-gradient(135deg,#1e232b 0%,#2e3540 55%,#88c0d0 100%)",
+    "colors": [
+      "#1e232b",
+      "#2e3540",
+      "#e5e9f0",
+      "#88c0d0"
+    ],
+    "file": "themes/frost.css"
+  },
+  {
+    "id": "coffee",
+    "name": "Coffee",
+    "description": "Espresso browns and caramel",
+    "author": "Cloudwave",
+    "scheme": "dark",
+    "swatch": "linear-gradient(135deg,#16110d 0%,#2b211a 55%,#d4a373 100%)",
+    "colors": [
+      "#16110d",
+      "#2b211a",
+      "#f1e6da",
+      "#d4a373"
+    ],
+    "file": "themes/coffee.css"
+  },
+  {
+    "id": "sunset",
+    "name": "Sunset",
+    "description": "Dusky purple fading into peach",
+    "author": "Cloudwave",
+    "scheme": "dark",
+    "swatch": "linear-gradient(135deg,#160f1f 0%,#2b1e3b 55%,#fb7185 100%)",
+    "colors": [
+      "#160f1f",
+      "#2b1e3b",
+      "#f7ebf5",
+      "#fb7185"
+    ],
+    "file": "themes/sunset.css"
+  },
+  {
+    "id": "paper",
+    "name": "Paper",
+    "description": "Calm light theme, off-white and ink",
+    "author": "Cloudwave",
+    "scheme": "light",
+    "swatch": "linear-gradient(135deg,#f7f5f0 0%,#ece8df 55%,#2f6fed 100%)",
+    "colors": [
+      "#f7f5f0",
+      "#ece8df",
+      "#222222",
+      "#2f6fed"
+    ],
+    "file": "themes/paper.css"
+  }
+]

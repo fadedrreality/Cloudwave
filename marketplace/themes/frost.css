@@ -1,0 +1,66 @@
+/**
+ * @name Frost
+ * @description Cool arctic grays with icy blue
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#1e232b 0%,#2e3540 55%,#88c0d0 100%)
+ * @scheme dark
+ */
+
+/* Cloudwave's own UI */
+:root {
+  --cw-bg: #1e232b;
+  --cw-surface: #242a33;
+  --cw-surface-2: #2e3540;
+  --cw-border: #3a4250;
+  --cw-text: #e5e9f0;
+  --cw-muted: #9aa5b5;
+  --cw-accent: #88c0d0;
+  --cw-accent-text: #10232a;
+}
+
+/* SoundCloud's design variables */
+html.cw-sc body {
+  --background-surface-color: #1e232b;
+  --surface-rgb: 30, 35, 43;
+  --background-highlight-color: #2e3540;
+  --highlight-color: #2e3540;
+  --highlight-rgb: 46, 53, 64;
+  --font-primary-color: #e5e9f0;
+  --primary-color: #e5e9f0;
+  --primary-rgb: 229, 233, 240;
+  --font-secondary-color: #9aa5b5;
+  --secondary-color: #9aa5b5;
+  --secondary-rgb: 154, 165, 181;
+  --link-color: #8fbcbb;
+  --font-link-color: #8fbcbb;
+  --link-standard-color: #8fbcbb;
+  --link-standard-hover-color: #8fbcbb;
+  --special-color: #88c0d0;
+  --font-special-color: #88c0d0;
+  --toggle-on-body-color: #88c0d0;
+  --checkbox-checked-background-color: #88c0d0;
+  --button-secondary-background-color: #2e3540;
+  --button-secondary-selected-font-color: #88c0d0;
+  --button-tertiary-background-color: #1e232b;
+  --button-tertiary-selected-active-font-color: #88c0d0;
+  --input-default-background-color: #2e3540;
+  --input-focused-background-color: #2e3540;
+  --input-focused-border-color: #88c0d0;
+  background: #1e232b;
+}
+
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner {
+  background: #242a33 !important;
+}
+html.cw-sc .playControls__bg { border-top: 1px solid #3a4250 !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle {
+  background-color: #88c0d0 !important;
+  border-color: #88c0d0 !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #88c0d0 !important;
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  html, body { margin: 0; height: 100%; background: #0e0e12; color: #f2f2f5; overflow: hidden;
+    font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+  body { -webkit-app-region: drag; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  body::before { content: ""; position: fixed; inset: -40%; z-index: -1;
+    background: radial-gradient(circle at 50% 40%, rgba(255, 85, 0, .22), transparent 45%); animation: glow 4s ease-in-out infinite alternate; }
+  @keyframes glow { to { transform: scale(1.15); opacity: .7; } }
+  img { width: 96px; height: 96px; border-radius: 24px; animation: bob 2.4s ease-in-out infinite; box-shadow: 0 14px 40px rgba(255, 60, 40, .35); }
+  @keyframes bob { 50% { transform: translateY(-6px) rotate(-2deg); } }
+  .name { font-size: 18px; font-weight: 700; letter-spacing: .2px; margin-top: -4px; }
+  .status { color: #9a9aa8; min-height: 18px; }
+  .bar { width: 180px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; opacity: 0; transition: opacity .2s; }
+  .bar.on { opacity: 1; }
+  .fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #ff8a1f, #ff2d6f); transition: width .3s; }
+</style>
+</head>
+<body>
+  <img src="../../assets/icon-256.png" alt="">
+  <div class="name">Cloudwave</div>
+  <div class="status" id="status">Starting…</div>
+  <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+<script>
+  splash.on((msg) => {
+    document.getElementById('status').textContent = msg.text || '';
+    const showBar = typeof msg.percent === 'number';
+    document.getElementById('bar').classList.toggle('on', showBar);
+    if (showBar) document.getElementById('fill').style.width = msg.percent + '%';
+  });
+</script>
+</body>
+</html>

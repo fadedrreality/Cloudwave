@@ -1,0 +1,463 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Cloudwave Settings</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  body { display: grid; grid-template-rows: 40px 1fr; overflow: hidden; }
+  .top {
+    -webkit-app-region: drag; display: flex; align-items: center; justify-content: space-between;
+    padding-left: 16px; background: var(--cw-surface); border-bottom: 1px solid var(--cw-border); font-weight: 600;
+  }
+  .top button {
+    -webkit-app-region: no-drag; width: 46px; height: 40px; border: 0; background: transparent; color: var(--cw-muted); cursor: pointer;
+  }
+  .top button:hover { background: #e81123; color: #fff; }
+  .layout { display: grid; grid-template-columns: 200px 1fr; min-height: 0; }
+  nav { padding: 12px; border-right: 1px solid var(--cw-border); background: var(--cw-surface); }
+  nav button {
+    display: block; width: 100%; text-align: left; padding: 9px 12px; margin-bottom: 2px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--cw-muted); cursor: pointer;
+  }
+  nav button:hover { color: var(--cw-text); background: var(--cw-surface-2); }
+  nav button.active { color: var(--cw-text); background: var(--cw-surface-2); box-shadow: inset 3px 0 0 var(--cw-accent); }
+  main { overflow-y: auto; padding: 24px 28px; }
+  section { display: none; max-width: 760px; }
+  section.active { display: block; }
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  .sub { color: var(--cw-muted); margin: 0 0 20px; }
+  .actions { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .theme {
+    text-align: left; border: 1px solid var(--cw-border); background: var(--cw-surface); border-radius: var(--cw-radius);
+    padding: 0; overflow: hidden; cursor: pointer;
+  }
+  .theme:hover { border-color: var(--cw-muted); }
+  .theme.active { border-color: var(--cw-accent); box-shadow: 0 0 0 1px var(--cw-accent); }
+  .theme .sw { height: 64px; background: var(--sw, linear-gradient(135deg, #222, #444)); }
+  .theme .info { padding: 10px 12px; }
+  .theme b { display: block; }
+  .theme small { color: var(--cw-muted); }
+
+  .card {
+    display: flex; gap: 14px; align-items: center; padding: 14px 16px; margin-bottom: 10px;
+    border: 1px solid var(--cw-border); background: var(--cw-surface); border-radius: var(--cw-radius);
+  }
+  .card .grow { flex: 1; min-width: 0; }
+  .card b { margin-right: 6px; }
+  .tag { font-size: 11px; color: var(--cw-muted); border: 1px solid var(--cw-border); padding: 1px 6px; border-radius: 999px; margin-left: 4px; }
+  .muted { color: var(--cw-muted); }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; margin-bottom: 6px; font-weight: 600; }
+  input[type=text] {
+    width: 100%; max-width: 360px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--cw-border);
+    background: var(--cw-bg); color: var(--cw-text); font: inherit;
+  }
+  input[type=text]:focus { outline: none; border-color: var(--cw-accent); }
+  .status { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: var(--cw-surface-2); margin-bottom: 18px; }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--cw-muted); }
+  .status[data-s=connected] i { background: #3ba55d; }
+  .status[data-s=connecting] i { background: #faa61a; }
+  .status[data-s=discord-not-running] i, .status[data-s=no-client-id] i { background: #ed4245; }
+  ol { padding-left: 20px; color: var(--cw-muted); } ol li { margin-bottom: 4px; }
+
+  /* marketplace */
+  .lh { margin: 4px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--cw-muted); }
+  .layouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; margin-bottom: 22px; }
+  .lay { border: 1px solid var(--cw-border); background: var(--cw-surface); border-radius: 10px; padding: 8px; cursor: pointer; text-align: left; color: var(--cw-text); }
+  .lay:hover { border-color: var(--cw-muted); }
+  .lay.on { border-color: var(--cw-accent); box-shadow: 0 0 0 1px var(--cw-accent); }
+  .lay b { display: block; margin-top: 6px; font-size: 12.5px; }
+  .lay small { color: var(--cw-muted); font-size: 11px; }
+  .mini { position: relative; height: 58px; border-radius: 6px; background: var(--cw-bg); overflow: hidden; }
+  .mini i { position: absolute; background: var(--cw-surface-2); border-radius: 2px; }
+  .mini i.a { background: var(--cw-accent); }
+  .seg { display: inline-flex; background: var(--cw-surface); border: 1px solid var(--cw-border); border-radius: 9px; padding: 3px; margin-bottom: 14px; }
+  .seg button { border: 0; background: transparent; color: var(--cw-muted); padding: 6px 14px; border-radius: 7px; cursor: pointer; }
+  .seg button.on { background: var(--cw-surface-2); color: var(--cw-text); }
+  .urlrow { display: flex; gap: 8px; margin-bottom: 8px; }
+  .urlrow input { max-width: none; flex: 1; }
+  .mkmsg { min-height: 20px; margin-bottom: 8px; color: var(--cw-muted); }
+  .mkmsg.err { color: #f87171; } .mkmsg.ok { color: #4ade80; }
+  .mk { border: 1px solid var(--cw-border); background: var(--cw-surface); border-radius: var(--cw-radius); overflow: hidden; display: flex; flex-direction: column; }
+  .mk.current { border-color: var(--cw-accent); box-shadow: 0 0 0 1px var(--cw-accent); }
+  .mk .pv { height: 92px; background: linear-gradient(135deg,#2a2a33,#3a3a46); position: relative; }
+  .mk .pv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mk .chips { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 4px; }
+  .mk .chips i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); }
+  .mk .info { padding: 10px 12px; flex: 1; }
+  .mk .info b { display: block; }
+  .mk .info small { color: var(--cw-muted); display: block; margin-top: 2px; }
+  .mk .row { display: flex; gap: 6px; padding: 0 12px 12px; }
+  .mk .row .btn { padding: 5px 10px; font-size: 12px; }
+  .empty { color: var(--cw-muted); grid-column: 1 / -1; padding: 20px 0; line-height: 1.6; }
+  code { background: var(--cw-surface-2); padding: 1px 5px; border-radius: 4px; }
+  a { color: var(--cw-accent); }
+</style>
+</head>
+<body>
+<div class="top"><span>Settings</span><button id="close" title="Close">✕</button></div>
+<div class="layout">
+  <nav>
+    <button data-tab="themes" class="active">Themes</button>
+    <button data-tab="market">Marketplace</button>
+    <button data-tab="extensions">Extensions</button>
+    <button data-tab="discord">Discord</button>
+    <button data-tab="account">Account</button>
+    <button data-tab="about">About</button>
+  </nav>
+  <main>
+    <section id="themes" class="active">
+      <h2>Themes</h2>
+      <p class="sub">Restyle Cloudwave and SoundCloud. Add your own <code>.css</code> files to the themes folder.</p>
+      <div class="actions">
+        <button class="btn" data-folder="themes">Open themes folder</button>
+        <button class="btn" data-reload="themes">Reload themes</button>
+      </div>
+      <h3 class="lh">Layout</h3>
+      <div class="layouts" id="layoutPick"></div>
+      <h3 class="lh">Colors</h3>
+      <div class="grid" id="themeGrid"></div>
+    </section>
+
+    <section id="market">
+      <h2>Marketplace</h2>
+      <p class="sub">Install themes with one click. Community themes are GitHub repos tagged <code>cloudwave-theme</code> with a <code>theme.css</code>.</p>
+      <div class="seg" id="mkTabs">
+        <button data-src="gallery" class="on">Gallery</button>
+        <button data-src="community">Community</button>
+      </div>
+      <div class="urlrow">
+        <input type="text" id="mkUrl" placeholder="Install from a link: https://…/theme.css" spellcheck="false">
+        <button class="btn" id="mkUrlBtn">Install</button>
+      </div>
+      <div class="mkmsg" id="mkMsg"></div>
+      <div class="grid" id="mkGrid"></div>
+    </section>
+
+    <section id="extensions">
+      <h2>Extensions</h2>
+      <p class="sub">Extensions run inside the SoundCloud page. Turning one on or off reloads SoundCloud.</p>
+      <div class="card">
+        <div class="grow"><b>Ad blocker</b><span class="tag">built-in</span>
+          <div class="muted">Blocks SoundCloud's audio and banner ads using uBlock-style filter lists.</div></div>
+        <label class="switch"><input type="checkbox" id="adblock"><span></span></label>
+      </div>
+      <div class="actions">
+        <button class="btn" data-folder="extensions">Open extensions folder</button>
+        <button class="btn" data-reload="extensions">Reload extensions</button>
+      </div>
+      <div id="extList"></div>
+    </section>
+
+    <section id="discord">
+      <h2>Discord Rich Presence</h2>
+      <p class="sub">Show what you're listening to on your Discord profile.</p>
+      <div class="status" id="rpcStatus"><i></i><span></span></div>
+      <div class="card"><div class="grow"><b>Enable Rich Presence</b><div class="muted">Needs the Discord desktop app running.</div></div>
+        <label class="switch"><input type="checkbox" data-rpc="enabled"><span></span></label></div>
+      <div class="card"><div class="grow"><b>Show while paused</b><div class="muted">Otherwise the status clears when you pause.</div></div>
+        <label class="switch"><input type="checkbox" data-rpc="showPaused"><span></span></label></div>
+      <div class="card"><div class="grow"><b>"Listen on SoundCloud" button</b><div class="muted">Lets friends open the track.</div></div>
+        <label class="switch"><input type="checkbox" data-rpc="showButton"><span></span></label></div>
+      <div class="field" style="margin-top:20px">
+        <label for="clientId" id="clientIdLabel">Discord Application ID</label>
+        <input type="text" id="clientId" placeholder="e.g. 1234567890123456789" spellcheck="false">
+      </div>
+      <ol id="rpcSteps">
+        <li>Open <a href="#" id="devportal">discord.com/developers/applications</a> and create an application.</li>
+        <li>Its name is what shows after "Listening to", so name it e.g. <i>SoundCloud</i>.</li>
+        <li>Copy the <b>Application ID</b> from General Information and paste it above.</li>
+      </ol>
+    </section>
+
+    <section id="account">
+      <h2>Account</h2>
+      <p class="sub">Email, Apple and Facebook sign-in work right inside Cloudwave. Google needs one extra step.</p>
+      <div class="actions">
+        <button class="btn primary" id="signin">Sign in</button>
+        <button class="btn" id="googlehelp">I use Google sign-in</button>
+        <button class="btn" id="signout">Sign out</button>
+      </div>
+    </section>
+
+    <section id="about">
+      <h2>Cloudwave</h2>
+      <p class="sub">A desktop SoundCloud client with themes, extensions and Discord Rich Presence. Not affiliated with SoundCloud.</p>
+      <div class="card"><div class="grow"><b>Shortcuts</b><div class="muted">
+        <code>Ctrl+,</code> settings · <code>Ctrl+R</code> reload · <code>Alt+←/→</code> back/forward · <code>F12</code> SoundCloud devtools
+      </div></div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let settings = {};
+
+  // tabs
+  document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('nav button, section').forEach((el) => el.classList.remove('active'));
+    b.classList.add('active');
+    $(b.dataset.tab).classList.add('active');
+  });
+  $('close').onclick = () => cw.send('win:close');
+  document.querySelectorAll('[data-folder]').forEach((b) => b.onclick = () => cw.invoke('folder:open', b.dataset.folder));
+  document.querySelectorAll('[data-reload]').forEach((b) => b.onclick = async () => {
+    await cw.invoke('content:reload', b.dataset.reload);
+    b.dataset.reload === 'themes' ? renderThemes() : renderExtensions();
+  });
+  $('signin').onclick = () => cw.send('auth:open');
+  $('googlehelp').onclick = () => cw.send('auth:help');
+  $('signout').onclick = () => cw.invoke('auth:signOut');
+  $('devportal').onclick = (e) => { e.preventDefault(); cw.send('open-external', 'https://discord.com/developers/applications'); };
+
+  // themes
+  async function renderThemes() {
+    const themes = await cw.invoke('themes:list');
+    $('themeGrid').innerHTML = themes.map((t) => `
+      <button class="theme ${t.id === settings.theme ? 'active' : ''}" data-id="${esc(t.id)}">
+        <div class="sw" style="--sw:${esc(t.swatch || 'linear-gradient(135deg,#2a2a33,#3a3a46)')}"></div>
+        <div class="info"><b>${esc(t.name)}${t.builtin ? '' : '<span class="tag">custom</span>'}</b>
+        <small>${esc(t.description || (t.author ? 'by ' + t.author : ''))}</small>
+        ${t.layout && t.layout !== 'classic' ? `<span class="tag">${esc(t.layout)} layout</span>` : ''}</div>
+      </button>`).join('');
+    $('themeGrid').querySelectorAll('.theme').forEach((el) => el.onclick = async () => {
+      settings = await cw.invoke('settings:set', 'theme', el.dataset.id);
+      renderThemes();
+      renderLayouts();
+    });
+  }
+
+  // layouts: little wireframes of each arrangement (boxes as % of the preview)
+  const LAYOUTS = [
+    { id: 'auto', name: 'Theme default', desc: 'Whatever the theme picks', boxes: [] },
+    { id: 'classic', name: 'Classic', desc: "SoundCloud's own UI", boxes: [[0, 0, 100, 14], [0, 14, 100, 10, 1], [10, 30, 80, 50], [0, 86, 100, 14]] },
+    { id: 'dock', name: 'Dock', desc: 'Sidebar + bottom player', boxes: [[0, 0, 22, 80], [26, 4, 50, 10], [26, 22, 70, 54], [0, 82, 100, 18], [44, 87, 12, 8, 1]] },
+    { id: 'float', name: 'Float', desc: 'Tabs + floating player', boxes: [[0, 0, 100, 14], [28, 4, 30, 6, 1], [6, 20, 88, 50], [18, 76, 64, 16], [46, 80, 8, 8, 1]] },
+    { id: 'panel', name: 'Panel', desc: 'Icon rail + now playing', boxes: [[0, 0, 9, 100], [12, 2, 56, 10], [12, 18, 56, 78], [72, 0, 28, 100], [75, 6, 22, 40, 1]] },
+  ];
+  async function renderLayouts() {
+    const { chosen, effective } = await cw.invoke('layout:get');
+    const box = $('layoutPick');
+    box.replaceChildren();
+    for (const l of LAYOUTS) {
+      const b = document.createElement('button');
+      b.className = 'lay' + (l.id === chosen ? ' on' : '');
+      const mini = document.createElement('div');
+      mini.className = 'mini';
+      for (const [x, y, w, h, a] of l.boxes) {
+        const i = document.createElement('i');
+        if (a) i.className = 'a';
+        i.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+        mini.appendChild(i);
+      }
+      if (l.id === 'auto') {
+        mini.style.cssText = 'display:grid;place-items:center;color:var(--cw-muted);font-size:11px';
+        mini.textContent = `now: ${effective}`;
+      }
+      const name = document.createElement('b');
+      name.textContent = l.name;
+      const desc = document.createElement('small');
+      desc.textContent = l.desc;
+      b.append(mini, name, desc);
+      b.onclick = async () => {
+        settings = await cw.invoke('settings:set', 'layout', l.id);
+        renderLayouts();
+      };
+      box.appendChild(b);
+    }
+  }
+
+  // extensions
+  async function renderExtensions() {
+    const exts = await cw.invoke('extensions:list');
+    $('extList').innerHTML = exts.length ? exts.map((x) => `
+      <div class="card">
+        <div class="grow"><b>${esc(x.name)}</b><span class="muted">v${esc(x.version)}</span>
+          ${x.builtin ? '<span class="tag">built-in</span>' : '<span class="tag">custom</span>'}
+          ${x.hasCss ? '<span class="tag">css</span>' : ''}${x.hasJs ? '<span class="tag">js</span>' : ''}
+          <div class="muted">${esc(x.description)}${x.author ? ' — ' + esc(x.author) : ''}</div></div>
+        <label class="switch"><input type="checkbox" data-ext="${esc(x.id)}" ${x.enabled ? 'checked' : ''}><span></span></label>
+      </div>`).join('') : '<p class="muted">No extensions installed.</p>';
+    $('extList').querySelectorAll('[data-ext]').forEach((cb) => cb.onchange = async () => {
+      settings = await cw.invoke('settings:set', `extensions.${cb.dataset.ext}`, cb.checked);
+      cw.invoke('content:reload', 'extensions');
+    });
+  }
+
+  // marketplace (community data comes from GitHub, so everything is built with DOM APIs)
+  let mkSource = 'gallery';
+  const mk = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  function mkMsg(text, kind = '') {
+    $('mkMsg').className = 'mkmsg ' + kind;
+    $('mkMsg').textContent = text || '';
+  }
+  async function useTheme(themeId) {
+    settings = await cw.invoke('settings:set', 'theme', themeId);
+    renderThemes();
+    renderMarket();
+  }
+  function marketCard(t) {
+    const card = mk('div', 'mk' + (t.installed && settings.theme === t.themeId ? ' current' : ''));
+    const pv = mk('div', 'pv');
+    if (t.swatch) pv.style.background = t.swatch;
+    if (t.preview) {
+      const img = mk('img');
+      img.src = t.preview;
+      img.alt = '';
+      img.onerror = () => img.remove();
+      pv.appendChild(img);
+    }
+    if (Array.isArray(t.colors)) {
+      const chips = mk('div', 'chips');
+      for (const c of t.colors) {
+        const i = mk('i');
+        i.style.background = c;
+        chips.appendChild(i);
+      }
+      pv.appendChild(chips);
+    }
+    const info = mk('div', 'info');
+    info.append(mk('b', null, t.name));
+    const by = [t.description, t.author && `by ${t.author}`, t.stars != null && `★ ${t.stars}`].filter(Boolean).join(' · ');
+    info.append(mk('small', null, by));
+    const row = mk('div', 'row');
+    if (t.installed) {
+      const inUse = settings.theme === t.themeId;
+      const use = mk('button', 'btn' + (inUse ? '' : ' primary'), inUse ? 'In use' : 'Use');
+      use.disabled = inUse;
+      use.onclick = () => useTheme(t.themeId);
+      const rm = mk('button', 'btn', 'Remove');
+      rm.onclick = async () => {
+        settings = await cw.invoke('market:uninstall', t.themeId);
+        mkMsg(`Removed ${t.name}.`);
+        renderThemes();
+        renderMarket();
+      };
+      row.append(use, rm);
+    } else {
+      const inst = mk('button', 'btn primary', 'Install & use');
+      inst.onclick = async () => {
+        inst.disabled = true;
+        inst.textContent = 'Installing…';
+        try {
+          const themeId = await cw.invoke('market:install', { source: t.source, id: t.id, name: t.name });
+          mkMsg(`Installed ${t.name}.`, 'ok');
+          await useTheme(themeId);
+        } catch (e) {
+          mkMsg(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'err');
+          inst.disabled = false;
+          inst.textContent = 'Install & use';
+        }
+      };
+      row.append(inst);
+    }
+    if (t.repo) {
+      const gh = mk('button', 'btn', 'GitHub');
+      gh.onclick = () => cw.send('open-external', t.repo);
+      row.append(gh);
+    }
+    card.append(pv, info, row);
+    return card;
+  }
+  async function renderMarket(refresh = false) {
+    const grid = $('mkGrid');
+    let items;
+    try {
+      if (mkSource === 'gallery') items = await cw.invoke('market:gallery');
+      else {
+        if (!grid.children.length || refresh) grid.replaceChildren(mk('div', 'empty', 'Loading community themes…'));
+        items = await cw.invoke('market:community', refresh);
+      }
+    } catch (e) {
+      grid.replaceChildren(mk('div', 'empty', "Couldn't load community themes. Check your connection and try again."));
+      return;
+    }
+    if (!items.length) {
+      grid.replaceChildren(
+        mk('div', 'empty',
+          'No community themes yet. Publish one: make a public GitHub repo with your theme.css ' +
+          '(and optionally a screenshot.png) and add the topic "cloudwave-theme".')
+      );
+      return;
+    }
+    grid.replaceChildren(...items.map(marketCard));
+  }
+  document.querySelectorAll('#mkTabs button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('#mkTabs button').forEach((x) => x.classList.toggle('on', x === b));
+    mkSource = b.dataset.src;
+    mkMsg('');
+    renderMarket();
+  });
+  $('mkUrlBtn').onclick = async () => {
+    const url = $('mkUrl').value.trim();
+    if (!/^https:\/\//i.test(url)) return mkMsg('Paste an https:// link to a .css theme file.', 'err');
+    $('mkUrlBtn').disabled = true;
+    mkMsg('Downloading…');
+    try {
+      const themeId = await cw.invoke('market:install', { source: 'url', url });
+      mkMsg('Installed and applied.', 'ok');
+      $('mkUrl').value = '';
+      await useTheme(themeId);
+    } catch (e) {
+      mkMsg(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'err');
+    } finally {
+      $('mkUrlBtn').disabled = false;
+    }
+  };
+
+  // discord
+  const STATUS_TEXT = {
+    disabled: 'Disabled', 'no-client-id': 'Add your Discord Application ID below',
+    connecting: 'Connecting to Discord…', connected: 'Connected to Discord',
+    'discord-not-running': "Can't reach Discord — is the desktop app running? Retrying…",
+  };
+  function renderStatus(s) {
+    $('rpcStatus').dataset.s = s;
+    $('rpcStatus').querySelector('span').textContent = STATUS_TEXT[s] || s;
+  }
+  async function renderDiscord() {
+    const info = await cw.invoke('rpc:info');
+    if (info.hasDefaultId) {
+      $('clientIdLabel').textContent = 'Custom application ID (optional, leave empty to use Cloudwave’s)';
+      $('clientId').placeholder = 'Using Cloudwave’s built-in app';
+      $('rpcSteps').style.display = 'none';
+    }
+    document.querySelectorAll('[data-rpc]').forEach((cb) => {
+      cb.checked = !!settings.rpc[cb.dataset.rpc];
+      cb.onchange = async () => { settings = await cw.invoke('settings:set', `rpc.${cb.dataset.rpc}`, cb.checked); };
+    });
+    $('clientId').value = settings.rpc.clientId || '';
+    let t;
+    $('clientId').oninput = () => {
+      clearTimeout(t);
+      t = setTimeout(async () => { settings = await cw.invoke('settings:set', 'rpc.clientId', $('clientId').value); }, 500);
+    };
+  }
+  cw.on('rpc:status', renderStatus);
+
+  (async () => {
+    settings = await cw.invoke('settings:get');
+    renderThemes();
+    renderLayouts();
+    renderMarket();
+    renderExtensions();
+    renderDiscord();
+    renderStatus(await cw.invoke('rpc:status'));
+    $('adblock').checked = settings.adblock !== false;
+    $('adblock').onchange = async () => { settings = await cw.invoke('settings:set', 'adblock', $('adblock').checked); };
+  })();
+</script>
+</body>
+</html>

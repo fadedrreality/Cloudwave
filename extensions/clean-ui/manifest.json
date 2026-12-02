@@ -1,0 +1,9 @@
+{
+  "id": "clean-ui",
+  "name": "Clean UI",
+  "version": "1.0.0",
+  "description": "Hides upgrade/upsell banners and the app-download prompts.",
+  "author": "Cloudwave",
+  "style": "style.css",
+  "enabledByDefault": false
+}

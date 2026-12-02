@@ -1,0 +1,68 @@
+/**
+ * @name Neon
+ * @description Late-night city: hot pink and electric cyan
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#0a0714 0%,#1c1433 55%,#ff2d95 100%)
+ * @scheme dark
+ */
+
+/* Cloudwave's own UI */
+:root {
+  --cw-bg: #0a0714;
+  --cw-surface: #110c20;
+  --cw-surface-2: #1c1433;
+  --cw-border: #2c2050;
+  --cw-text: #f3eaff;
+  --cw-muted: #a497c4;
+  --cw-accent: #ff2d95;
+  --cw-accent-text: #ffffff;
+}
+
+/* SoundCloud's design variables */
+html.cw-sc body {
+  --background-surface-color: #0a0714;
+  --surface-rgb: 10, 7, 20;
+  --background-highlight-color: #1c1433;
+  --highlight-color: #1c1433;
+  --highlight-rgb: 28, 20, 51;
+  --font-primary-color: #f3eaff;
+  --primary-color: #f3eaff;
+  --primary-rgb: 243, 234, 255;
+  --font-secondary-color: #a497c4;
+  --secondary-color: #a497c4;
+  --secondary-rgb: 164, 151, 196;
+  --link-color: #22e6ff;
+  --font-link-color: #22e6ff;
+  --link-standard-color: #22e6ff;
+  --link-standard-hover-color: #22e6ff;
+  --special-color: #ff2d95;
+  --font-special-color: #ff2d95;
+  --toggle-on-body-color: #ff2d95;
+  --checkbox-checked-background-color: #ff2d95;
+  --button-secondary-background-color: #1c1433;
+  --button-secondary-selected-font-color: #ff2d95;
+  --button-tertiary-background-color: #0a0714;
+  --button-tertiary-selected-active-font-color: #ff2d95;
+  --input-default-background-color: #1c1433;
+  --input-focused-background-color: #1c1433;
+  --input-focused-border-color: #ff2d95;
+  background: #0a0714;
+}
+
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner {
+  background: #110c20 !important;
+}
+html.cw-sc .playControls__bg { border-top: 1px solid #2c2050 !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle {
+  background-color: #ff2d95 !important;
+  border-color: #ff2d95 !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #ff2d95 !important;
+}
+
+html.cw-sc .playbackTimeline__progressBar { box-shadow: 0 0 10px #ff2d95; }

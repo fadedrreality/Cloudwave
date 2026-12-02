@@ -1,0 +1,64 @@
+/**
+ * @name Aurora
+ * @description No sidebar: tabs up top and a floating glass player. Deep navy with teal and violet
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#070b14 0%,#172036 50%,#2dd4bf 80%,#8b5cf6 100%)
+ * @scheme dark
+ * @layout float
+ */
+
+/* Cloudwave's UI: title bar, settings, and the float layout shell */
+:root {
+  --cw-bg: #070b14;
+  --cw-surface: #0d1322;
+  --cw-surface-2: #172036;
+  --cw-border: #223050;
+  --cw-text: #eaf0ff;
+  --cw-muted: #8d9bbd;
+  --cw-accent: #2dd4bf;
+  --cw-accent-2: #8b5cf6;
+  --cw-accent-text: #04121a;
+  --cw-radius: 18px;
+}
+
+/* SoundCloud's own design variables, so the pages match */
+html.cw-sc body {
+  --background-surface-color: #070b14;
+  --surface-rgb: 7, 11, 20;
+  --background-highlight-color: #172036;
+  --highlight-color: #172036;
+  --highlight-rgb: 23, 32, 54;
+  --font-primary-color: #eaf0ff;
+  --primary-color: #eaf0ff;
+  --primary-rgb: 234, 240, 255;
+  --font-secondary-color: #8d9bbd;
+  --secondary-color: #8d9bbd;
+  --secondary-rgb: 141, 155, 189;
+  --link-color: #5eead4;
+  --font-link-color: #5eead4;
+  --link-standard-color: #5eead4;
+  --link-standard-hover-color: #5eead4;
+  --special-color: #2dd4bf;
+  --font-special-color: #2dd4bf;
+  --toggle-on-body-color: #2dd4bf;
+  --checkbox-checked-background-color: #2dd4bf;
+  --button-secondary-background-color: #172036;
+  --button-secondary-selected-font-color: #2dd4bf;
+  --button-tertiary-background-color: #070b14;
+  --button-tertiary-selected-active-font-color: #2dd4bf;
+  --input-default-background-color: #172036;
+  --input-focused-background-color: #172036;
+  --input-focused-border-color: #2dd4bf;
+  background: #070b14;
+}
+
+/* Classic layout fallback (if you pick "Classic" in Settings → Layout) */
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner { background: #0d1322 !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle { background-color: #2dd4bf !important; border-color: #2dd4bf !important; }
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label { color: #2dd4bf !important; }
+
+html.cw-layout-float body { background: radial-gradient(1200px 600px at 85% -10%, rgba(139,92,246,.18), transparent 60%), radial-gradient(900px 500px at -10% 10%, rgba(45,212,191,.12), transparent 60%), #070b14 !important; background-attachment: fixed !important; }

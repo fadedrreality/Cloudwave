@@ -1,0 +1,84 @@
+/**
+ * @name Midnight
+ * @description Deep blue-black SoundCloud with a violet accent and rounded artwork
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#0b0b12 0%,#1b1530 60%,#8b5cf6 100%)
+ */
+
+/* ---------- Cloudwave's own UI (title bar, settings) ---------- */
+:root {
+  --cw-bg: #0b0b12;
+  --cw-surface: #10101a;
+  --cw-surface-2: #1d1d2b;
+  --cw-border: #262638;
+  --cw-text: #ecebf5;
+  --cw-muted: #8f8da8;
+  --cw-accent: #8b5cf6;
+  --cw-accent-text: #ffffff;
+}
+
+/* ---------- SoundCloud: recolor its own design variables ----------
+   SoundCloud's dark mode defines these on body.theme-dark; our selector is more
+   specific, so it wins everywhere those variables are used. */
+html.cw-sc body.theme-dark {
+  --background-surface-color: #0b0b12;
+  --surface-rgb: 11, 11, 18;
+  --background-highlight-color: #1d1d2b;
+  --highlight-color: #1d1d2b;
+  --highlight-rgb: 29, 29, 43;
+  --font-primary-color: #ecebf5;
+  --primary-color: #ecebf5;
+  --font-secondary-color: #8f8da8;
+  --secondary-color: #8f8da8;
+  --secondary-rgb: 143, 141, 168;
+  --link-color: #a78bfa;
+  --font-link-color: #a78bfa;
+  --link-standard-color: #a78bfa;
+  --link-standard-hover-color: #c4b5fd;
+  --special-color: #8b5cf6;
+  --font-special-color: #a78bfa;
+  --toggle-on-body-color: #8b5cf6;
+  --checkbox-checked-background-color: #8b5cf6;
+  --button-secondary-background-color: #1d1d2b;
+  --button-secondary-active-background-color: #262638;
+  --button-secondary-selected-font-color: #a78bfa;
+  --button-tertiary-background-color: #0b0b12;
+  --button-tertiary-selected-active-font-color: #a78bfa;
+  --button-primary-selected-background-color: #262638;
+  --input-default-background-color: #1d1d2b;
+  --input-focused-background-color: #1d1d2b;
+  --input-focused-border-color: #8b5cf6;
+  --imageBorder-color: rgba(139, 92, 246, 0.18);
+  background: var(--background-surface-color);
+}
+
+/* ---------- Layout touches ---------- */
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner {
+  background: rgba(16, 16, 26, 0.92) !important;
+  backdrop-filter: blur(14px);
+}
+html.cw-sc .playControls__bg { border-top: 1px solid #262638 !important; }
+html.cw-sc .sc-artwork,
+html.cw-sc .image__full,
+html.cw-sc .image__rounded,
+html.cw-sc .playableTile__artwork,
+html.cw-sc .sound__coverArt .image span {
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+
+/* Accent on the progress bar and "selected" buttons (like, repost, follow) */
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle {
+  background-color: #8b5cf6 !important;
+  border-color: #8b5cf6 !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #a78bfa !important;
+}
+
+/* Extension pages pick up the theme too */
+html.cw-sc #cw-page { background: radial-gradient(1200px 500px at 20% -10%, #1b1530 0%, #0b0b12 60%) !important; }

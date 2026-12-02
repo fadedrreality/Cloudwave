@@ -1,0 +1,66 @@
+/**
+ * @name Ember
+ * @description Charcoal with glowing orange-red
+ * @author Cloudwave
+ * @swatch linear-gradient(135deg,#120c0a 0%,#2a1c17 55%,#f97316 100%)
+ * @scheme dark
+ */
+
+/* Cloudwave's own UI */
+:root {
+  --cw-bg: #120c0a;
+  --cw-surface: #1a1210;
+  --cw-surface-2: #2a1c17;
+  --cw-border: #3a2620;
+  --cw-text: #f6e9e4;
+  --cw-muted: #b09a92;
+  --cw-accent: #f97316;
+  --cw-accent-text: #1f0a00;
+}
+
+/* SoundCloud's design variables */
+html.cw-sc body {
+  --background-surface-color: #120c0a;
+  --surface-rgb: 18, 12, 10;
+  --background-highlight-color: #2a1c17;
+  --highlight-color: #2a1c17;
+  --highlight-rgb: 42, 28, 23;
+  --font-primary-color: #f6e9e4;
+  --primary-color: #f6e9e4;
+  --primary-rgb: 246, 233, 228;
+  --font-secondary-color: #b09a92;
+  --secondary-color: #b09a92;
+  --secondary-rgb: 176, 154, 146;
+  --link-color: #fdba74;
+  --font-link-color: #fdba74;
+  --link-standard-color: #fdba74;
+  --link-standard-hover-color: #fdba74;
+  --special-color: #f97316;
+  --font-special-color: #f97316;
+  --toggle-on-body-color: #f97316;
+  --checkbox-checked-background-color: #f97316;
+  --button-secondary-background-color: #2a1c17;
+  --button-secondary-selected-font-color: #f97316;
+  --button-tertiary-background-color: #120c0a;
+  --button-tertiary-selected-active-font-color: #f97316;
+  --input-default-background-color: #2a1c17;
+  --input-focused-background-color: #2a1c17;
+  --input-focused-border-color: #f97316;
+  background: #120c0a;
+}
+
+html.cw-sc .header,
+html.cw-sc .playControls__bg,
+html.cw-sc .playControls__inner {
+  background: #1a1210 !important;
+}
+html.cw-sc .playControls__bg { border-top: 1px solid #3a2620 !important; }
+html.cw-sc .playbackTimeline__progressBar,
+html.cw-sc .playbackTimeline__progressHandle {
+  background-color: #f97316 !important;
+  border-color: #f97316 !important;
+}
+html.cw-sc .sc-button-selected,
+html.cw-sc .sc-button-selected .sc-button-label {
+  color: #f97316 !important;
+}

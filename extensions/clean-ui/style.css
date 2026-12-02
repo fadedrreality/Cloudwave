@@ -1,0 +1,8 @@
+/* Broad on purpose: SoundCloud's upsell class names change often. */
+[class*="upsell" i],
+[class*="Upsell"],
+.header__upsell,
+.sidebarModule.mobileApps,
+.l-product-banners {
+  display: none !important;
+}
