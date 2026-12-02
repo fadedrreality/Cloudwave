@@ -97,6 +97,33 @@
   .empty { color: var(--cw-muted); grid-column: 1 / -1; padding: 20px 0; line-height: 1.6; }
   .mk .pv .emo { position: absolute; right: 12px; top: 10px; font-size: 30px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.4)); }
   [hidden] { display: none !important; }
+  /* equalizer */
+  .eqbox { border: 1px solid var(--cw-border); background: var(--cw-surface); border-radius: var(--cw-radius); padding: 16px 16px 12px; margin-bottom: 14px; transition: opacity .2s; }
+  .eqbox.off { opacity: .45; }
+  .eqcurve { grid-column: 3 / -1; grid-row: 1; width: 100%; height: 110px; display: block; margin-bottom: 6px; }
+  .eqcurve .grid line { stroke: var(--cw-border); stroke-width: 1; }
+  .eqcurve .zero { stroke: color-mix(in srgb, var(--cw-muted) 60%, transparent); stroke-dasharray: 3 4; }
+  .eqcurve .fill { fill: color-mix(in srgb, var(--cw-accent) 16%, transparent); }
+  .eqcurve .line { fill: none; stroke: var(--cw-accent); stroke-width: 2.5; stroke-linejoin: round; }
+  .eqbands { display: grid; grid-template-columns: 54px 12px repeat(10, 1fr); align-items: end; gap: 4px; }
+  .eqband { grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .eqband output { font-size: 11px; color: var(--cw-text); font-variant-numeric: tabular-nums; min-height: 14px; }
+  .eqband small { font-size: 11px; color: var(--cw-muted); }
+  .eqband input[type=range] {
+    writing-mode: vertical-lr; direction: rtl; width: 22px; height: 150px; margin: 0; cursor: pointer;
+    appearance: none; background: transparent;
+  }
+  .eqband input[type=range]::-webkit-slider-runnable-track { width: 4px; border-radius: 2px; background: var(--cw-surface-2); }
+  .eqband input[type=range]::-webkit-slider-thumb {
+    appearance: none; width: 16px; height: 16px; border-radius: 50%; margin-left: -6px;
+    background: var(--cw-accent); border: 2px solid var(--cw-surface); box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+  .eqband.pre input[type=range]::-webkit-slider-thumb { background: var(--cw-text); }
+  .eqsep { grid-row: 2; align-self: stretch; border-left: 1px solid var(--cw-border); margin: 0 4px 22px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip { border: 1px solid var(--cw-border); background: var(--cw-surface); color: var(--cw-muted); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 12.5px; }
+  .chip:hover { color: var(--cw-text); border-color: var(--cw-muted); }
+  .chip.on { color: var(--cw-accent-text); background: var(--cw-accent); border-color: var(--cw-accent); }
   .warn { border: 1px solid #b45309; background: rgba(180,83,9,.12); color: var(--cw-text); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; line-height: 1.5; }
   .segs { display: flex; gap: 10px; flex-wrap: wrap; }
 
@@ -127,6 +154,7 @@
 <div class="layout">
   <nav>
     <button data-tab="themes" class="active">Themes</button>
+    <button data-tab="eq">Equalizer</button>
     <button data-tab="market">Marketplace</button>
     <button data-tab="extensions">Extensions</button>
     <button data-tab="discord">Discord</button>
@@ -145,6 +173,21 @@
       <div class="layouts" id="layoutPick"></div>
       <h3 class="lh">Colors</h3>
       <div class="grid" id="themeGrid"></div>
+    </section>
+
+    <section id="eq">
+      <h2>Equalizer</h2>
+      <p class="sub">Shape the sound of everything you play. Changes apply instantly.</p>
+      <div class="card"><div class="grow"><b>Enable equalizer</b><div class="muted">When off, the sound is exactly as SoundCloud sends it.</div></div>
+        <label class="switch"><input type="checkbox" id="eqOn"><span></span></label></div>
+      <div class="lh">Presets</div>
+      <div class="chips" id="eqPresets"></div>
+      <div class="eqbox" id="eqBox">
+        <div class="eqbands" id="eqBands"><svg class="eqcurve" id="eqCurve" viewBox="0 0 1000 110" preserveAspectRatio="none"></svg></div>
+      </div>
+      <div class="actions"><button class="btn" id="eqReset">Reset to flat</button></div>
+      <p class="muted" style="font-size:12.5px;line-height:1.6">Tip: boosting a lot of bands makes everything louder and can distort. If it sounds harsh, lower the
+        <b>Preamp</b>. Cloudwave also leaves some headroom automatically and catches peaks before they clip.</p>
     </section>
 
     <section id="market">
@@ -825,6 +868,181 @@
     $('adblock').checked = settings.adblock !== false;
     $('adblock').onchange = async () => { settings = await cw.invoke('settings:set', 'adblock', $('adblock').checked); };
   })();
+</script>
+<script>
+// ---------------------------------------------------------------- equalizer
+(() => {
+  const FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  const LABELS = ['32', '64', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+  const PRESETS = [
+    ['flat', 'Flat', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+    ['bass-boost', 'Bass boost', [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]],
+    ['bass-reducer', 'Bass reducer', [-6, -5, -4, -2, 0, 0, 0, 0, 0, 0]],
+    ['treble-boost', 'Treble boost', [0, 0, 0, 0, 0, 1, 2, 4, 5, 6]],
+    ['vocal', 'Vocal', [-2, -2, -1, 0, 2, 4, 4, 3, 1, 0]],
+    ['pop', 'Pop', [-1, 0, 1, 2, 3, 3, 2, 1, 0, -1]],
+    ['rock', 'Rock', [4, 3, 2, 0, -1, -1, 1, 2, 3, 4]],
+    ['electronic', 'Electronic', [5, 4, 2, 0, -1, 1, 0, 2, 4, 5]],
+    ['hip-hop', 'Hip-hop', [5, 4, 2, 1, -1, -1, 1, 0, 2, 3]],
+    ['acoustic', 'Acoustic', [3, 3, 2, 1, 1, 1, 2, 3, 2, 1]],
+    ['loudness', 'Loudness', [4, 3, 1, 0, -1, -1, 0, 1, 3, 4]],
+    ['late-night', 'Late night', [-4, -3, -1, 0, 1, 1, 1, 0, -1, -2]],
+  ];
+  const $ = (id) => document.getElementById(id);
+  let eq = { enabled: false, preset: 'flat', preamp: 0, bands: FREQS.map(() => 0) };
+  const sliders = [];
+  let preSlider;
+
+  // ---- curve: the real response of the same filters the player uses
+  const off = new OfflineAudioContext(1, 1, 44100);
+  const filters = FREQS.map((f) => {
+    const b = off.createBiquadFilter();
+    b.type = 'peaking'; // same filters as the player (src/shell/eq.js)
+    b.frequency.value = f;
+    b.Q.value = 1.4;
+    return b;
+  });
+  // The x axis spans 10 octaves (32 Hz – 16 kHz plus half an octave each side), so each band's
+  // frequency sits right above its slider.
+  const N = 200;
+  const LO = 32 / Math.SQRT2;
+  const freqs = new Float32Array(N).map((_, i) => LO * Math.pow(2, (10 * i) / (N - 1)));
+  const mag = new Float32Array(N), ph = new Float32Array(N);
+  const y = (db) => 55 - (db / 12) * 48;
+  function drawCurve() {
+    const total = new Float32Array(N).fill(eq.preamp);
+    filters.forEach((f, i) => {
+      f.gain.value = eq.bands[i];
+      f.getFrequencyResponse(freqs, mag, ph);
+      for (let k = 0; k < N; k++) total[k] += 20 * Math.log10(mag[k]);
+    });
+    const pts = [...total].map((db, k) => `${((k / (N - 1)) * 1000).toFixed(1)},${y(Math.max(-13, Math.min(13, db))).toFixed(1)}`);
+    const grid = FREQS.map((_, i) => `<line x1="${(i + 0.5) * 100}" x2="${(i + 0.5) * 100}" y1="0" y2="110"/>`).join('');
+    $('eqCurve').innerHTML =
+      `<g class="grid">${grid}</g><line class="zero" x1="0" x2="1000" y1="${y(0)}" y2="${y(0)}"/>` +
+      `<path class="fill" d="M0,${y(0)} L${pts.join(' L')} L1000,${y(0)} Z"/><path class="line" d="M${pts.join(' L')}"/>`;
+  }
+
+  // ---- saving: live while dragging, at most once per frame
+  let queued = false;
+  function save() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      cw.invoke('settings:set', 'eq', eq).catch(() => {});
+    });
+  }
+
+  const fmt = (v) => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10);
+  function band(label, value, onInput, cls) {
+    const wrap = document.createElement('div');
+    wrap.className = 'eqband' + (cls ? ' ' + cls : '');
+    const out = document.createElement('output');
+    const r = document.createElement('input');
+    r.type = 'range';
+    r.min = '-12';
+    r.max = '12';
+    r.step = '0.5';
+    r.value = String(value);
+    const lab = document.createElement('small');
+    lab.textContent = label;
+    const show = () => (out.textContent = fmt(Number(r.value)));
+    r.addEventListener('input', () => {
+      show();
+      onInput(Number(r.value));
+    });
+    r.addEventListener('dblclick', () => {
+      r.value = '0';
+      show();
+      onInput(0);
+    });
+    show();
+    wrap.append(out, r, lab);
+    wrap.sync = (v) => {
+      r.value = String(v);
+      show();
+    };
+    return wrap;
+  }
+
+  function build() {
+    const box = $('eqBands');
+    preSlider = band('Preamp', eq.preamp, (v) => {
+      eq.preamp = v;
+      drawCurve();
+      save();
+    }, 'pre');
+    const sep = document.createElement('div');
+    sep.className = 'eqsep';
+    box.append(preSlider, sep);
+    FREQS.forEach((_, i) => {
+      const b = band(LABELS[i], eq.bands[i], (v) => {
+        eq.bands[i] = v;
+        eq.preset = 'custom';
+        paintPresets();
+        drawCurve();
+        save();
+      });
+      sliders.push(b);
+      box.append(b);
+    });
+    for (const [id, name, bands] of PRESETS) {
+      const c = document.createElement('button');
+      c.className = 'chip';
+      c.dataset.id = id;
+      c.textContent = name;
+      c.onclick = () => {
+        eq.preset = id;
+        eq.bands = [...bands];
+        if (!eq.enabled && id !== 'flat') eq.enabled = true; // picking a preset turns it on
+        render();
+        save();
+      };
+      $('eqPresets').append(c);
+    }
+    const custom = document.createElement('button');
+    custom.className = 'chip';
+    custom.dataset.id = 'custom';
+    custom.textContent = 'Custom';
+    custom.disabled = true;
+    $('eqPresets').append(custom);
+    $('eqOn').onchange = () => {
+      eq.enabled = $('eqOn').checked;
+      render();
+      save();
+    };
+    $('eqReset').onclick = () => {
+      eq.preset = 'flat';
+      eq.preamp = 0;
+      eq.bands = FREQS.map(() => 0);
+      render();
+      save();
+    };
+  }
+
+  function paintPresets() {
+    for (const c of $('eqPresets').children) c.classList.toggle('on', c.dataset.id === eq.preset);
+    $('eqPresets').lastChild.hidden = eq.preset !== 'custom';
+  }
+
+  function render() {
+    $('eqOn').checked = eq.enabled;
+    $('eqBox').classList.toggle('off', !eq.enabled);
+    preSlider.sync(eq.preamp);
+    sliders.forEach((s, i) => s.sync(eq.bands[i]));
+    paintPresets();
+    drawCurve();
+  }
+
+  const load = (s) => {
+    if (s?.eq && Array.isArray(s.eq.bands)) eq = { ...s.eq, bands: [...s.eq.bands] };
+    render();
+  };
+  build();
+  cw.invoke('settings:get').then(load);
+  cw.on('settings:changed', load); // e.g. after restoring a backup
+})();
 </script>
 </body>
 </html>

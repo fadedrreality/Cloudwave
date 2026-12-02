@@ -20,7 +20,7 @@ const REPORTS_TO_HIDE = 5;
 // Ids that would clash with Cloudwave's own extensions.
 const RESERVED = new Set([
   'clean-ui', 'lyrics', 'sleep-timer', 'stats', 'track-notifications',
-  'speed', 'artist-blocker', 'share-timestamp', 'hide-reposts', 'ambient-art', 'cloudwave',
+  'speed', 'artist-blocker', 'share-timestamp', 'hide-reposts', 'ambient-art', 'music-video', 'cloudwave',
 ]);
 
 class HttpError extends Error {
@@ -361,6 +361,7 @@ async function route(request, env) {
     }
   }
 
+  if (M === 'GET' && p === '/video') return findVideo(url, request, env);
   if (M === 'GET' && p === '/extensions') return listExtensions(env);
   if (M === 'POST' && p === '/extensions') return publish(request, env);
   if (M === 'GET' && p === '/me/extensions') return myExtensions(request, env);
@@ -373,6 +374,99 @@ async function route(request, env) {
   if (M === 'POST' && (m = /^\/admin\/extensions\/([a-z0-9-]{2,40})\/(approve|reject)$/.exec(p))) return adminDecide(request, env, m[1], m[2]);
 
   fail(404, 'Not found');
+}
+
+// ---------------------------------------------------------------- music videos
+// GET /video?artist=…&title=… → { id, title, channel } or { id: null }.
+// Looks up the official music video on YouTube (YouTube Data API, key in the YOUTUBE_API_KEY
+// secret). Every answer is cached for everyone, so each song costs one search, ever (misses are
+// retried after a week). Search is the expensive call (100 of the 10,000 daily quota units), so
+// new lookups are also limited per client.
+
+const VIDEO_HIT_TTL = 30 * 24 * 3600 * 1000;
+const VIDEO_MISS_TTL = 7 * 24 * 3600 * 1000;
+const VIDEO_LOOKUPS_PER_HOUR = 30;
+
+// "Artist - Song (Official Audio) [Free DL]" → { artist, song }
+function cleanTrack(artist, title) {
+  let a = String(artist || '').trim();
+  let t = String(title || '').trim();
+  const dash = /^(.{1,80}?)\s+[-–—]\s+(.+)$/.exec(t);
+  if (dash) {
+    a = dash[1];
+    t = dash[2];
+  }
+  const junk = /[([]\s*(official\s*(audio|video|music\s*video|visuali[sz]er|lyric\s*video)?|audio|lyrics?|visuali[sz]er|free\s*(dl|download)|out\s*now|hq|hd|explicit|clean|prod\.?[^)\]]*|remaster(ed)?[^)\]]*)\s*[)\]]/gi;
+  t = t.replace(junk, '').replace(/\s+(ft\.?|feat\.?|featuring)\s+.*$/i, '').replace(/\s{2,}/g, ' ').trim();
+  a = a.replace(/\s*(official|music|vevo|records?)$/i, '').trim();
+  return { artist: a.slice(0, 80), song: t.slice(0, 120) };
+}
+
+const norm = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+async function limited(env, key, max, windowMs) {
+  const now = Date.now();
+  const k = `${key}:${Math.floor(now / windowMs)}`;
+  await env.DB.prepare('DELETE FROM rate_limits WHERE expires < ?').bind(now).run();
+  const row = await env.DB.prepare(
+    'INSERT INTO rate_limits (k, n, expires) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n'
+  ).bind(k, now + windowMs).first();
+  return row.n > max;
+}
+
+// Pick the most "official" looking result: the artist's own channel or VEVO, "official video" in
+// the title, and the song name actually in it. Lyric videos, covers and live versions lose points.
+function bestVideo(items, artist, song) {
+  const na = norm(artist), ns = norm(song);
+  let best = null, bestScore = 0;
+  for (const it of items) {
+    const title = norm(it.snippet?.title || ''), channel = norm(it.snippet?.channelTitle || '');
+    if (!ns || !title.includes(ns.split(' ').slice(0, 3).join(' '))) continue;
+    let score = 1;
+    if (/official (music )?video/.test(title)) score += 3;
+    if (channel.includes('vevo') || (na && (channel.includes(na) || na.includes(channel)))) score += 3;
+    if (na && title.includes(na)) score += 1;
+    if (/\b(lyrics?|lyric video|cover|live|reaction|karaoke|instrumental|8d|slowed|sped up|nightcore|remix)\b/.test(title)) score -= 4;
+    if (score > bestScore) {
+      best = it;
+      bestScore = score;
+    }
+  }
+  return bestScore >= 4 ? best : null; // otherwise we're probably not looking at the real video
+}
+
+async function findVideo(url, request, env) {
+  const { artist, song } = cleanTrack(url.searchParams.get('artist'), url.searchParams.get('title'));
+  if (!song) fail(400, 'Missing title');
+  const q = `${norm(artist)}|${norm(song)}`;
+  const cached = await env.DB.prepare('SELECT * FROM video_cache WHERE q = ?').bind(q).first();
+  if (cached && Date.now() - cached.created < (cached.video_id ? VIDEO_HIT_TTL : VIDEO_MISS_TTL)) {
+    return json({ id: cached.video_id, title: cached.title, channel: cached.channel, cached: true });
+  }
+  if (!env.YOUTUBE_API_KEY) fail(503, 'Music videos aren’t set up on this Cloudwave server yet');
+  const ip = hex(await sha256(request.headers.get('CF-Connecting-IP') || 'unknown')).slice(0, 16);
+  if (await limited(env, `video:${ip}`, VIDEO_LOOKUPS_PER_HOUR, 3600 * 1000)) fail(429, 'Too many lookups. Try again in a bit.');
+
+  const api = new URL('https://www.googleapis.com/youtube/v3/search');
+  api.search = new URLSearchParams({
+    part: 'snippet',
+    q: `${artist} ${song} official music video`.trim(),
+    type: 'video',
+    videoEmbeddable: 'true',
+    videoCategoryId: '10', // Music
+    maxResults: '8',
+    key: env.YOUTUBE_API_KEY,
+  });
+  const res = await fetch(api);
+  if (!res.ok) {
+    console.error('youtube search', res.status, await res.text());
+    fail(res.status === 403 ? 503 : 502, 'The video search is unavailable right now');
+  }
+  const pick = bestVideo((await res.json()).items || [], artist, song);
+  const out = { id: pick?.id?.videoId || null, title: pick?.snippet?.title || null, channel: pick?.snippet?.channelTitle || null };
+  await env.DB.prepare('INSERT OR REPLACE INTO video_cache (q, video_id, title, channel, created) VALUES (?, ?, ?, ?, ?)')
+    .bind(q, out.id, out.title, out.channel, Date.now()).run();
+  return json(out);
 }
 
 export default {
