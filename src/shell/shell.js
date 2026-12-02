@@ -188,20 +188,125 @@ const bar = el('div', 'bar', el('div', 'rail', fill), knob);
 bar.setAttribute('part', 'progress');
 const progress = el('div', 'progress', curEl, bar, durEl);
 const muteBtn = btn('', 'vol', 'Mute (M)', () => api.cmd('mute'));
+// ---------------------------------------------------------------- fine volume
+// SoundCloud's own volume has only 11 steps (0, 10, …, 100%). Cloudwave leaves SoundCloud at 100%
+// and scales the audio itself in 1% steps: whatever volume SoundCloud gives an <audio> element is
+// multiplied by ours. SoundCloud still reads back the value it set, so it never notices. Only
+// active in Cloudwave's layouts; in Classic, SoundCloud's own slider is in charge.
+// Like SoundCloud's slider, the percentage follows a loudness curve (level³), so each step sounds
+// like an even change instead of everything happening at the bottom of the slider.
+const fineVol = (() => {
+  const KEY = 'cw-volume';
+  let level = 1; // slider position, 0..1
+  let gain = 1; // what the audio is multiplied by: level³
+  let active = true;
+  try {
+    const v = parseFloat(localStorage.getItem(KEY));
+    if (v >= 0 && v <= 1) {
+      level = v;
+      gain = v ** 3;
+    }
+  } catch {}
+  const desc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+  const asked = new WeakMap(); // element -> the volume SoundCloud set
+  const seen = new Set(); // WeakRefs to the elements we've touched
+  const apply = (el) => {
+    try {
+      desc.set.call(el, Math.max(0, Math.min(1, asked.get(el) * (active ? gain : 1))));
+    } catch {}
+  };
+  const adopt = (el) => {
+    if (asked.has(el)) return;
+    asked.set(el, desc.get.call(el));
+    seen.add(new WeakRef(el));
+  };
+  Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+    configurable: true,
+    enumerable: desc.enumerable,
+    get() {
+      return asked.has(this) ? asked.get(this) : desc.get.call(this);
+    },
+    set(v) {
+      adopt(this);
+      asked.set(this, Number(v));
+      apply(this);
+    },
+  });
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...args) {
+    if (!asked.has(this)) {
+      adopt(this);
+      apply(this);
+    }
+    return play.apply(this, args);
+  };
+  const applyAll = () => {
+    for (const ref of seen) {
+      const el = ref.deref();
+      if (el) apply(el);
+      else seen.delete(ref);
+    }
+  };
+  let saveTimer = 0;
+  return {
+    get: () => level,
+    set(v) {
+      level = Math.max(0, Math.min(1, v));
+      gain = level ** 3;
+      applyAll();
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(KEY, String(level));
+        } catch {}
+      }, 300);
+    },
+    setActive(on) {
+      active = !!on;
+      applyAll();
+    },
+  };
+})();
+
 const volRange = el('input', 'vol');
 volRange.type = 'range';
 volRange.min = '0';
-volRange.max = '10';
+volRange.max = '100';
 volRange.step = '1';
 volRange.title = 'Volume';
+// SoundCloud has to sit at 100% (and unmuted) for our percentage to be the real one.
+let scVolumeFixedAt = 0;
+function setFineVolume(v) {
+  v = Math.max(0, Math.min(1, v));
+  if (v > 0 && state && (state.muted || state.volume < 1) && performance.now() - scVolumeFixedAt > 800) {
+    scVolumeFixedAt = performance.now();
+    api.cmd('volume', 1);
+  }
+  fineVol.set(v);
+  volRange.value = String(Math.round(v * 100));
+  volRange.title = `Volume ${volRange.value}%`;
+  paintRange();
+}
 volRange.addEventListener('input', () => {
   volDragging = true;
-  paintRange();
+  setFineVolume(Number(volRange.value) / 100); // live while dragging, not only on release
 });
 volRange.addEventListener('change', () => {
-  api.cmd('volume', Number(volRange.value) / 10);
   setTimeout(() => (volDragging = false), 600);
 });
+// Scroll over the slider: 2% per notch (hold Shift for 1%).
+volRange.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    volDragging = true;
+    const step = (e.shiftKey ? 1 : 2) * (e.deltaY < 0 || e.deltaX < 0 ? 1 : -1);
+    setFineVolume((Number(volRange.value) + step) / 100);
+    clearTimeout(volRange.wheelTimer);
+    volRange.wheelTimer = setTimeout(() => (volDragging = false), 600);
+  },
+  { passive: false }
+);
 const queueBtn = btn('', 'queue', 'Next up', () => api.cmd('queue'));
 const fullBtn = btn('', 'expand', 'Now playing', () => openFull(true));
 
@@ -404,7 +509,7 @@ function position() {
 }
 
 function paintRange() {
-  volRange.style.setProperty('--v', `${(Number(volRange.value) / 10) * 100}%`);
+  volRange.style.setProperty('--v', `${Number(volRange.value)}%`);
 }
 
 let lastArt = '';
@@ -442,9 +547,11 @@ function render(s) {
     b.classList.toggle('on', s.repeat !== 'none');
     setIcon(b, s.repeat === 'one' ? 'repeatOne' : 'repeat');
   }
-  setIcon(muteBtn, s.muted ? 'mute' : s.volume < 0.5 ? 'volLow' : 'vol');
+  const vol = s.muted ? 0 : s.volume * fineVol.get();
+  setIcon(muteBtn, s.muted || vol === 0 ? 'mute' : vol < 0.5 ? 'volLow' : 'vol');
   if (!volDragging) {
-    volRange.value = String(Math.round((s.muted ? 0 : s.volume) * 10));
+    volRange.value = String(Math.round(vol * 100));
+    volRange.title = `Volume ${volRange.value}%`;
     paintRange();
   }
   durEl.textContent = fDur.textContent = fmt(s.duration);
@@ -746,6 +853,7 @@ document.addEventListener(
 function applyLayout(l) {
   app.dataset.layout = l;
   host.style.display = l === 'classic' ? 'none' : 'block';
+  fineVol.setActive(l !== 'classic');
 }
 api.on('layout', applyLayout);
 applyLayout(api.layout());
