@@ -4,6 +4,15 @@
 //  - exposes `window.cloudwave`, the API extensions get
 const { contextBridge, ipcRenderer } = require('electron');
 
+// The equalizer has to hook into Web Audio before SoundCloud's own scripts build their audio
+// chain, so it's installed here, at document start, rather than with the rest of the shell.
+try {
+  const eq = ipcRenderer.sendSync('eq:boot');
+  if (eq) contextBridge.executeInMainWorld({ func: (code) => (0, eval)(code), args: [eq] });
+} catch (e) {
+  console.error('[cloudwave] equalizer failed to start', e);
+}
+
 const VERSION = '0.1.0';
 const $ = (sel) => document.querySelector(sel);
 

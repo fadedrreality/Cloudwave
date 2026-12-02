@@ -187,6 +187,32 @@ ipcMain.on('shell:getLayout', (e) => {
 
 const readShell = (f) => require('fs').readFileSync(path.join(SHELL_DIR, f), 'utf8');
 
+// The equalizer (src/shell/eq.js) runs in every layout; it hooks into SoundCloud's audio output.
+// preload-sc.js asks for it at document start (it must be in place before SoundCloud's scripts).
+const eqCode = () =>
+  `${readShell('eq.js')}
+window.__cwEq.set(${JSON.stringify(store.get('eq'))});
+//# sourceURL=cloudwave-shell://eq.js`;
+ipcMain.on('eq:boot', (e) => {
+  e.returnValue = sc && e.sender === sc.webContents ? eqCode() : null;
+});
+
+function pushEq() {
+  sc?.webContents.executeJavaScript(`window.__cwEq && window.__cwEq.set(${JSON.stringify(store.get('eq'))})`).catch(() => {});
+}
+
+// Only well-formed equalizer settings get stored: 10 bands and a preamp, each within ±12 dB.
+function cleanEq(v) {
+  if (!v || typeof v !== 'object' || !Array.isArray(v.bands) || v.bands.length !== 10) return null;
+  const db = (x) => Math.round(Math.max(-12, Math.min(12, Number(x) || 0)) * 10) / 10;
+  return {
+    enabled: !!v.enabled,
+    preset: typeof v.preset === 'string' && /^[a-z0-9-]{1,24}$/.test(v.preset) ? v.preset : 'custom',
+    preamp: db(v.preamp),
+    bands: v.bands.map(db),
+  };
+}
+
 async function injectShell() {
   const wc = sc.webContents;
   // The page-level rules only act while <html> has the cw-shell class, so they're inert in classic.
@@ -636,6 +662,7 @@ async function collectBackup() {
       adblock: s.adblock,
       extensions: s.extensions,
       rpc: { enabled: s.rpc.enabled, showPaused: s.rpc.showPaused, showButton: s.rpc.showButton },
+      eq: s.eq,
     },
     themes,
     extensions,
@@ -659,6 +686,7 @@ async function applyBackup(data) {
   if (typeof s.adblock === 'boolean') store.set('adblock', s.adblock);
   for (const [k, v] of Object.entries(s.extensions || {})) if (/^[a-z0-9._-]+$/.test(k) && typeof v === 'boolean') store.set(`extensions.${k}`, v);
   for (const k of ['enabled', 'showPaused', 'showButton']) if (typeof s.rpc?.[k] === 'boolean') store.set(`rpc.${k}`, s.rpc[k]);
+  if (cleanEq(s.eq)) store.set('eq', cleanEq(s.eq));
   rpc.configure(store.get('rpc'));
   await applyThemeToSoundCloud();
   broadcastUi('theme:changed', currentThemeCss());
@@ -749,6 +777,9 @@ ipcMain.handle('settings:set', async (_e, key, value) => {
   } else if (/^rpc\.(enabled|showPaused|showButton)$/.test(key) && typeof value === 'boolean') {
     store.set(key, value);
     rpc.configure(store.get('rpc'));
+  } else if (key === 'eq' && cleanEq(value)) {
+    store.set('eq', cleanEq(value));
+    pushEq();
   } else if (key === 'rpc.clientId' && typeof value === 'string') {
     store.set(key, value.trim());
     rpc.configure(store.get('rpc'));

@@ -11,6 +11,7 @@ const DEFAULTS = {
   rpc: { enabled: true, clientId: '', showPaused: false, showButton: true },
   window: { width: 1280, height: 820, maximized: false },
   cloud: { autoBackup: false, gistId: '', lastBackup: 0 }, // Cloudwave account backup
+  eq: { enabled: false, preset: 'flat', preamp: 0, bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, // equalizer, dB
 };
 
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
