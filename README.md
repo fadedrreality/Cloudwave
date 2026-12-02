@@ -133,6 +133,14 @@ Shell knobs a theme can set on `:root`: `--cw-accent-2` (gradient partner of the
 The content area's edges are CSS variables on `<html>` (`--cw-top`, `--cw-left`, `--cw-right`,
 `--cw-bottom`), and `html.cw-layout-<name>` lets a theme style SoundCloud's pages per layout.
 
+## Equalizer
+
+Settings → Equalizer: 10 bands (32 Hz – 16 kHz, ±12 dB), a preamp, presets and a live response
+curve. SoundCloud already plays through Web Audio, so `src/shell/eq.js` (installed by
+`preload-sc.js` at document start, before SoundCloud's scripts run) catches SoundCloud's
+connection to the speakers and inserts preamp → 10 peaking filters → limiter. Off means
+bit-identical output (filters at 0 dB, limiter bypassed).
+
 ## Marketplace
 
 Settings → Marketplace has a **Themes** and an **Extensions** side, each with a Gallery and a
@@ -146,6 +154,10 @@ Community tab.
   - Share at Time: Ctrl+Shift+C copies a link that starts at your current position.
   - Hide Reposts: shows only new uploads in your feed.
   - Ambient Art: a blurred glow of the cover art behind the page.
+  - Music Video: a Video page that plays the official music video of the current song (YouTube's
+    player, with its own sound). SoundCloud pauses while it plays and continues after. The video
+    is found by the Cloudwave server (`GET /video`), which searches YouTube once per song and
+    caches the answer for everyone.
 - **Community**: extensions published by Cloudwave users and approved in the review queue.
   Installing still asks for confirmation, because the code runs inside SoundCloud with access to
   your SoundCloud account. Installed copies get a `c-` id prefix, so a community extension can never
@@ -199,6 +211,10 @@ In `server/`:
 7. Put the server address in the root `package.json`: `"cloudwave": { "apiUrl": "https://…" }`.
 8. Sign in once, then put your Discord user id in `ADMIN_IDS` in `wrangler.toml` and deploy again,
    so you can review extensions (Settings → Account → Review queue).
+9. For the Music Video extension: in Google Cloud Console create a project, enable **YouTube Data
+   API v3**, create an API key (restrict it to that API), then `npx wrangler secret put
+   YOUTUBE_API_KEY`. The free quota (10,000 units/day) covers about 100 new songs a day; every
+   answer is cached, and new lookups are limited to 30 per hour per user.
 
 ## Extensions
 

@@ -59,3 +59,19 @@ CREATE TABLE IF NOT EXISTS publishes (
   user_id TEXT NOT NULL,
   created INTEGER NOT NULL
 );
+
+-- Music video lookups (YouTube), shared by everyone. Misses are cached too, for less time.
+CREATE TABLE IF NOT EXISTS video_cache (
+  q TEXT PRIMARY KEY,             -- normalized "artist|title"
+  video_id TEXT,                  -- NULL when nothing suitable was found
+  title TEXT,
+  channel TEXT,
+  created INTEGER NOT NULL
+);
+
+-- Simple per-client rate limits (key = purpose + hashed IP + time window).
+CREATE TABLE IF NOT EXISTS rate_limits (
+  k TEXT PRIMARY KEY,
+  n INTEGER NOT NULL,
+  expires INTEGER NOT NULL
+);
