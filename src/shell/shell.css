@@ -310,7 +310,14 @@ input.vol::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height:
   border-bottom: 1px solid color-mix(in srgb, var(--bd) 60%, transparent);
 }
 .app[data-layout="float"] .top .brand { margin-right: 6px; }
-.app[data-layout="float"] .tabs { display: flex; gap: 2px; margin-left: 6px; }
+.app[data-layout="float"] .tabs { display: flex; gap: 2px; margin-left: 6px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.app[data-layout="float"] .tabs::-webkit-scrollbar { display: none; }
+.app[data-layout="float"] .tabs .item { flex: none; }
+.app[data-layout="float"] .tabs.compact .lbl { display: none; }
+.app[data-layout="float"] .tabs.compact .item { padding: 0 10px; }
+.app[data-layout="float"] .top .brand, .app[data-layout="float"] .top .hist, .top .win { flex: none; }
+.app[data-layout="float"] .top .drag { min-width: 24px; }
+.app[data-layout="float"] .search { flex: 0 1 auto; min-width: 150px; }
 .app[data-layout="float"] .tabs .item { height: 36px; padding: 0 14px; border-radius: 999px; gap: 8px; }
 .app[data-layout="float"] .tabs .item svg { width: 18px; height: 18px; }
 .app[data-layout="float"] .tabs .item.active { background: var(--tx); color: var(--bg); }

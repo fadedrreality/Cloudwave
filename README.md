@@ -130,9 +130,30 @@ Shell knobs a theme can set on `:root`: `--cw-accent-2` (gradient partner of the
 The content area's edges are CSS variables on `<html>` (`--cw-top`, `--cw-left`, `--cw-right`,
 `--cw-bottom`), and `html.cw-layout-<name>` lets a theme style SoundCloud's pages per layout.
 
-## Theme marketplace
+## Marketplace
 
-Settings → Marketplace has three sources:
+Settings → Marketplace has a **Themes** and an **Extensions** side, each with a Gallery and a
+Community tab.
+
+### Extensions
+
+- **Gallery**: extensions bundled with the app in `marketplace/extensions/`:
+  - Speed & Pitch: slowed, sped up or nightcore; Ctrl+Shift+↑/↓/0.
+  - Artist Blocker: auto-skips blocked artists; Ctrl+Shift+B.
+  - Share at Time: Ctrl+Shift+C copies a link that starts at your current position.
+  - Hide Reposts: shows only new uploads in your feed.
+  - Ambient Art: a blurred glow of the cover art behind the page.
+- **Community**: extensions published by Cloudwave users and approved in the review queue.
+  Installing still asks for confirmation, because the code runs inside SoundCloud with access to
+  your SoundCloud account. Installed copies get a `c-` id prefix, so a community extension can never
+  replace a built-in or one of your own.
+- **Publishing**: put your extension in your extensions folder, then press **Publish** on it in
+  Settings → Extensions. This needs a Cloudwave account (below). Your published extensions and
+  their review status are in Settings → Account.
+
+Installed extensions are copied into your extensions folder; Remove deletes only that copy.
+
+### Themes
 
 - **Gallery**: themes bundled with the app in `marketplace/`. They're generated from color
   palettes by `node scripts/build-themes.js`; add a palette there to add a theme.
@@ -141,6 +162,40 @@ Settings → Marketplace has three sources:
 - **Install from a link**: any `https://` link to a `.css` file.
 
 Installed themes are copied into your themes folder; Remove deletes only that copy.
+
+## Cloudwave accounts
+
+You sign in with Discord. Cloudwave gets your Discord name and avatar only: no password, email,
+servers or messages. Behind it is Cloudwave's own small server (`server/`, a Cloudflare Worker
+with a D1 database). With an account you can:
+
+- **Back up** your settings, your own themes, and which marketplace extensions you use, by hand
+  or automatically. Your SoundCloud login is never included.
+- **Restore** that backup on another PC.
+- **Publish** your extensions to the Community marketplace. Every new version waits in a
+  **review queue** until an admin approves it. Users can report extensions; five reports hide one
+  until it's reviewed again.
+
+How sign-in works: the browser opens Discord, Discord sends it to the server, and the server sends
+it on to a one-time address on your own PC (`http://127.0.0.1:<random port>`) where Cloudwave is
+listening. Cloudwave then proves it started the sign-in (PKCE) and gets a session token, which is
+encrypted with Windows (DPAPI) in `account.bin`. The server stores only a hash of that token.
+
+### Running the server (whoever builds Cloudwave)
+
+In `server/`:
+
+1. `npm install`, then `npx wrangler login` (free Cloudflare account).
+2. `npx wrangler d1 create cloudwave` and put the printed `database_id` in `wrangler.toml`.
+3. `npm run db:init` creates the tables.
+4. Discord Developer Portal → your application → OAuth2: copy (or reset) the **Client Secret** and
+   run `npx wrangler secret put DISCORD_CLIENT_SECRET` to paste it. It's stored only in
+   Cloudflare, never in this repo or the app.
+5. `npm run deploy` prints your server address, for example `https://cloudwave-api.<you>.workers.dev`.
+6. Discord Developer Portal → OAuth2 → Redirects: add `<server address>/auth/callback`.
+7. Put the server address in the root `package.json`: `"cloudwave": { "apiUrl": "https://…" }`.
+8. Sign in once, then put your Discord user id in `ADMIN_IDS` in `wrangler.toml` and deploy again,
+   so you can review extensions (Settings → Account → Review queue).
 
 ## Extensions
 

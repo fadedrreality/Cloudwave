@@ -69,5 +69,8 @@
     ],
     "afterSign": "scripts/vmp-sign.js"
   },
-  "author": "Cloudwave"
+  "author": "Cloudwave",
+  "cloudwave": {
+    "apiUrl": "https://cloudwave-api.cloudwave-app.workers.dev"
+  }
 }

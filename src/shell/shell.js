@@ -322,7 +322,16 @@ function renderNav() {
     }
   }
   markActive();
+  fitTabs();
 }
+
+// Too many tabs for the window (extensions add their own): show icons only, then scroll.
+function fitTabs() {
+  tabs.classList.remove('compact');
+  if (tabs.scrollWidth > tabs.clientWidth + 1) tabs.classList.add('compact');
+}
+new ResizeObserver(() => fitTabs()).observe(tabs);
+window.addEventListener('resize', fitTabs);
 
 function markActive() {
   const path = location.pathname;

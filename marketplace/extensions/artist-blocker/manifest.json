@@ -1,0 +1,10 @@
+{
+  "id": "artist-blocker",
+  "name": "Artist Blocker",
+  "version": "1.0.0",
+  "description": "Never hear an artist again: their tracks get skipped automatically. Ctrl+Shift+B blocks whoever is playing.",
+  "author": "Cloudwave",
+  "swatch": "linear-gradient(135deg,#1f0a0a 0%,#7f1d1d 55%,#f87171 100%)",
+  "icon": "⛔",
+  "main": "main.js"
+}

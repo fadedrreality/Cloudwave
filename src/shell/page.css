@@ -165,3 +165,17 @@ html.cw-shell body.crossfade-iframe-active .webiIframe {
   z-index: 2 !important;
   display: block !important;
 }
+
+/* ---------- Home and other two-column pages ----------
+   SoundCloud keeps 360px of margin on the main column for its right sidebar. Layouts that hide the
+   sidebar give that space back, and carousels grow to fill it (SoundCloud measures them on load). */
+html.cw-layout-float .l-fluid-fixed .l-main,
+html.cw-layout-panel .l-fluid-fixed .l-main,
+html.cw-layout-float .l-main,
+html.cw-layout-panel .l-main { margin-right: 0 !important; }
+/* Carousel rows are a fixed 208px tall; let them grow with their (now bigger) tiles. */
+html.cw-shell .tileGallery__slider,
+html.cw-shell .tileGallery__sliderPanel,
+html.cw-shell .tileGallery__sliderPeekContainer,
+html.cw-shell .tileGallery__sliderPanelSlide { height: auto !important; max-height: none !important; }
+html.cw-shell .mixedSelectionGallery.tileGallery { height: auto !important; }

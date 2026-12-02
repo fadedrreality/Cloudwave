@@ -1,0 +1,10 @@
+{
+  "id": "share-timestamp",
+  "name": "Share at Time",
+  "version": "1.0.0",
+  "description": "Ctrl+Shift+C copies a link to the current track that starts exactly where you are.",
+  "author": "Cloudwave",
+  "swatch": "linear-gradient(135deg,#052e2b 0%,#0f766e 55%,#5eead4 100%)",
+  "icon": "🔗",
+  "main": "main.js"
+}

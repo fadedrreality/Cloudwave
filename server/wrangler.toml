@@ -1,0 +1,15 @@
+name = "cloudwave-api"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+# Your Discord application (the same one Cloudwave uses for Rich Presence). Public, not a secret.
+DISCORD_CLIENT_ID = "1577532743724572732"
+# Discord user ids allowed to review extensions, comma-separated. Public, not a secret.
+ADMIN_IDS = "940273577863807027"
+# The secret lives in Cloudflare only: `npx wrangler secret put DISCORD_CLIENT_SECRET`
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cloudwave"
+database_id = "726ca5d6-7fe3-43c8-8181-2d936dba77a8"

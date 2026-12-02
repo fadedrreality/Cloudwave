@@ -11,6 +11,8 @@ const adblock = require('./adblock');
 const marketplace = require('./marketplace');
 const updater = require('./updater');
 const vault = require('./token-vault');
+const cloud = require('./cloud');
+const fs = require('fs');
 
 const SC_HOME = 'https://soundcloud.com/';
 const BAR_HEIGHT = 44;
@@ -54,6 +56,8 @@ async function start() {
     broadcastUi('rpc:status', s);
   });
   rpc.configure(store.get('rpc'));
+  cloud.on('state', (s) => broadcastUi('account:state', s));
+  cloud.init({ store, collect: collectBackup, apply: applyBackup }).catch(() => {});
   nativeTheme.themeSource = content.getTheme(store.get('theme'))?.scheme || 'dark'; // dark before first paint
   createMainWindow({ hidden: !!splash });
   if (splash) {
@@ -572,6 +576,113 @@ ipcMain.handle('ext:fetch', async (e, url, as) => {
   return as === 'text' ? text : JSON.parse(text);
 });
 
+// ---- Cloudwave account (Discord sign-in through Cloudwave's server: backup, publishing, review)
+const errText = (e) => String(e?.message || e);
+const extId = (id) => {
+  const s = String(id || '');
+  if (!/^[a-z0-9-]{2,40}$/.test(s)) throw new Error('Invalid extension id');
+  return s;
+};
+ipcMain.handle('account:get', () => {
+  cloud.refresh();
+  return cloud.state();
+});
+ipcMain.handle('account:signIn', () => cloud.signIn());
+ipcMain.handle('account:cancel', () => cloud.cancel());
+ipcMain.handle('account:reopen', () => cloud.reopenSignIn());
+ipcMain.handle('account:signOut', () => cloud.signOut());
+ipcMain.handle('account:backup', () => cloud.backup());
+ipcMain.handle('account:restore', () => cloud.restore());
+ipcMain.handle('account:autoBackup', (_e, on) => cloud.setAutoBackup(!!on));
+ipcMain.handle('account:publish', async (_e, id) => {
+  const { manifest, files, source } = marketplace.extensionFiles(String(id));
+  if (source) throw new Error('This one came from the marketplace. Only your own extensions can be published.');
+  if (!files.some((f) => f.path === 'manifest.json')) throw new Error('The extension needs a manifest.json');
+  const payload = {};
+  for (const f of files) payload[f.path] = f.content.toString('base64');
+  return cloud.api('POST', '/extensions', { manifest, files: payload });
+});
+ipcMain.handle('account:myExtensions', () => cloud.api('GET', '/me/extensions'));
+ipcMain.handle('account:unpublish', (_e, id) => cloud.api('DELETE', `/extensions/${extId(id)}`));
+ipcMain.handle('account:report', (_e, id, reason) => cloud.api('POST', `/extensions/${extId(id)}/report`, { reason: String(reason || '').slice(0, 500) }));
+ipcMain.handle('account:queue', () => cloud.api('GET', '/admin/queue'));
+ipcMain.handle('account:decide', (_e, id, decision, note) =>
+  cloud.api('POST', `/admin/extensions/${extId(id)}/${decision === 'approve' ? 'approve' : 'reject'}`, { note: String(note || '').slice(0, 300) })
+);
+// The code of an extension under review, as text, for reading before approving.
+ipcMain.handle('account:viewExt', async (_e, id) => {
+  const r = await cloud.api('GET', `/extensions/${extId(id)}`);
+  const files = Object.entries(r.files || {}).map(([p, b64]) => ({ path: p, text: Buffer.from(b64, 'base64').toString('utf8').slice(0, 200_000) }));
+  return { manifest: r.manifest, files };
+});
+
+// What a backup holds: your settings, your own themes, and which marketplace extensions you use.
+async function collectBackup() {
+  const s = store.get();
+  const themes = [];
+  const dir = content.userDir('themes');
+  for (const f of fs.readdirSync(dir).filter((x) => x.toLowerCase().endsWith('.css'))) {
+    const css = fs.readFileSync(path.join(dir, f), 'utf8');
+    if (css.length < 200_000) themes.push({ file: f, css });
+  }
+  const extensions = Object.values(marketplace.installedExtensions())
+    .map((x) => x.source)
+    .filter((src) => src && (src.source === 'gallery' || src.source === 'community'))
+    .map(({ source, id, remote }) => ({ source, id, remote }));
+  return {
+    settings: {
+      theme: s.theme,
+      layout: s.layout,
+      adblock: s.adblock,
+      extensions: s.extensions,
+      rpc: { enabled: s.rpc.enabled, showPaused: s.rpc.showPaused, showButton: s.rpc.showButton },
+    },
+    themes,
+    extensions,
+  };
+}
+
+async function applyBackup(data) {
+  const dir = content.userDir('themes');
+  for (const t of Array.isArray(data.themes) ? data.themes : []) {
+    const file = `${marketplace.safeId(String(t.file || '').replace(/\.css$/i, ''))}.css`;
+    if (typeof t.css === 'string' && t.css.length < 200_000 && !/<\s*(script|html)/i.test(t.css)) fs.writeFileSync(path.join(dir, file), t.css);
+  }
+  const have = marketplace.installedExtensions();
+  for (const x of Array.isArray(data.extensions) ? data.extensions : []) {
+    if (!x || have[String(x.id).toLowerCase()]) continue;
+    await marketplace.installExtension({ source: String(x.source), id: String(x.id), remote: x.remote && String(x.remote) }).catch(() => {});
+  }
+  const s = data.settings || {};
+  if (typeof s.theme === 'string' && content.getTheme(s.theme)) store.set('theme', s.theme);
+  if (s.layout === 'auto' || content.LAYOUTS.includes(s.layout)) store.set('layout', s.layout);
+  if (typeof s.adblock === 'boolean') store.set('adblock', s.adblock);
+  for (const [k, v] of Object.entries(s.extensions || {})) if (/^[a-z0-9._-]+$/.test(k) && typeof v === 'boolean') store.set(`extensions.${k}`, v);
+  for (const k of ['enabled', 'showPaused', 'showButton']) if (typeof s.rpc?.[k] === 'boolean') store.set(`rpc.${k}`, s.rpc[k]);
+  rpc.configure(store.get('rpc'));
+  await applyThemeToSoundCloud();
+  broadcastUi('theme:changed', currentThemeCss());
+  await applyLayout();
+  broadcastUi('settings:changed', store.get());
+  sc?.webContents.reload(); // load the restored extensions
+}
+
+// ---- extension marketplace
+ipcMain.handle('market:extGallery', () => marketplace.extGallery());
+ipcMain.handle('market:extCommunity', () => marketplace.extCommunity());
+ipcMain.handle('market:extInstall', async (_e, item) => {
+  if (!item || typeof item !== 'object') throw new Error('bad request');
+  const id = await marketplace.installExtension({ source: String(item.source), id: String(item.id || ''), remote: item.remote && String(item.remote) });
+  cloud.noteChange();
+  sc?.webContents.reload();
+  return id;
+});
+ipcMain.handle('market:extUninstall', async (_e, id) => {
+  marketplace.uninstallExtension(String(id));
+  cloud.noteChange();
+  sc?.webContents.reload();
+});
+
 // ---- theme marketplace
 ipcMain.handle('market:gallery', () => marketplace.gallery());
 ipcMain.handle('market:community', (_e, refresh) => marketplace.community({ refresh: !!refresh }));
@@ -606,9 +717,17 @@ ipcMain.handle('layout:get', () => ({ chosen: store.get('layout'), effective: cu
 ipcMain.handle('themes:list', () =>
   content.listThemes().map(({ css, ...t }) => t) // the UI doesn't need the CSS itself
 );
-ipcMain.handle('extensions:list', () =>
-  content.listExtensions().map(({ js, css, ...ext }) => ({ ...ext, enabled: isExtensionEnabled(ext), hasCss: !!css, hasJs: !!js }))
-);
+ipcMain.handle('extensions:list', () => {
+  const installed = marketplace.installedExtensions();
+  return content.listExtensions().map(({ js, css, ...ext }) => ({
+    ...ext,
+    enabled: isExtensionEnabled(ext),
+    hasCss: !!css,
+    hasJs: !!js,
+    origin: ext.builtin ? 'builtin' : installed[ext.id]?.source?.source || 'local', // gallery | community | local
+    repo: installed[ext.id]?.source?.repo || '',
+  }));
+});
 
 ipcMain.handle('settings:set', async (_e, key, value) => {
   if (key === 'theme' && typeof value === 'string') {
@@ -636,6 +755,7 @@ ipcMain.handle('settings:set', async (_e, key, value) => {
   } else {
     throw new Error(`Unknown setting: ${key}`);
   }
+  cloud.noteChange();
   return store.get();
 });
 

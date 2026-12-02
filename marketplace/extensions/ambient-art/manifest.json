@@ -1,0 +1,10 @@
+{
+  "id": "ambient-art",
+  "name": "Ambient Art",
+  "version": "1.0.0",
+  "description": "Washes the background in a soft, blurred glow of the current cover art.",
+  "author": "Cloudwave",
+  "swatch": "linear-gradient(135deg,#3b0764 0%,#be185d 45%,#f59e0b 100%)",
+  "icon": "🌈",
+  "main": "main.js"
+}

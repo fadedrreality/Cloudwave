@@ -10,6 +10,7 @@ const DEFAULTS = {
   adblock: true,
   rpc: { enabled: true, clientId: '', showPaused: false, showButton: true },
   window: { width: 1280, height: 820, maximized: false },
+  cloud: { autoBackup: false, gistId: '', lastBackup: 0 }, // Cloudwave account backup
 };
 
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
