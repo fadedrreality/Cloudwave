@@ -9,7 +9,6 @@
 }
 .social[hidden] { display: none; }
 .social .v-page { --pac: var(--ac); }
-.social .grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
 .stop { position: sticky; top: 0; z-index: 2; height: 0; }
 .stop .sbtn { position: absolute; left: 18px; top: 14px; color: #fff; background: rgba(0, 0, 0, .38); backdrop-filter: blur(10px); padding: 0 14px 0 8px; }
 .stop .sbtn:hover { color: #fff; background: rgba(0, 0, 0, .55); }

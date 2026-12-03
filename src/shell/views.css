@@ -29,7 +29,7 @@
 .shelf { margin-bottom: 30px; }
 .shelf-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
 .shelf-head h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
 .grid.people { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 
 /* cards */
