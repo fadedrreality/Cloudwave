@@ -98,6 +98,19 @@ const host = document.createElement('div');
 host.id = 'cw-shell';
 host.style.cssText = 'position:fixed;inset:0;z-index:1000;pointer-events:none;display:block;';
 const root = host.attachShadow({ mode: 'open' });
+// Typing in the shell's text boxes (search, extension pages' inputs) must not reach SoundCloud's
+// keyboard shortcuts. SoundCloud ignores keys typed into inputs, but from outside the shadow root
+// every key looks like it came from a plain <div>, so it treated letters and Space as shortcuts
+// (play/pause, like, mute…) and swallowed them. Keys stop at the shell when a text box has focus.
+const isTyping = (e) => {
+  const t = e.composedPath()[0];
+  return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+};
+for (const type of ['keydown', 'keypress', 'keyup']) {
+  host.addEventListener(type, (e) => {
+    if (isTyping(e) && !(e.ctrlKey || e.metaKey || e.altKey)) e.stopPropagation();
+  });
+}
 const style = document.createElement('style');
 style.textContent = css;
 root.appendChild(style);
