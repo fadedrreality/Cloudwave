@@ -353,6 +353,21 @@ function update() {
   if (json.includes('"art":""')) warmImages(key); // pictures SoundCloud hasn't loaded yet
 }
 setInterval(update, 400);
+
+// The page's own scrollbar sits at the window's edge, outside anything Cloudwave draws. Hide it
+// while Cloudwave covers the page: the full-screen player, these pages (they scroll themselves)
+// and extension pages. A <style> rather than a class on <html>, which SoundCloud keeps rewriting.
+const noScrollbar = document.createElement('style');
+noScrollbar.id = 'cw-no-scrollbar';
+noScrollbar.textContent = 'html{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;width:0!important}';
+function pageScrollbar() {
+  const hide = app.dataset.layout !== 'classic' && (app.classList.contains('full-open') || !view.hidden || !!pageState.active);
+  if (hide && !noScrollbar.isConnected) (document.head || document.documentElement).appendChild(noScrollbar);
+  else if (!hide && noScrollbar.isConnected) noScrollbar.remove();
+}
+new MutationObserver(pageScrollbar).observe(app, { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(pageScrollbar).observe(view, { attributes: true, attributeFilter: ['hidden'] });
+api.on('pages', () => setTimeout(pageScrollbar));
 api.on('pages', () => setTimeout(update));
 api.on('layout', () => setTimeout(update));
 

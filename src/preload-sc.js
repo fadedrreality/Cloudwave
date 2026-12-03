@@ -13,7 +13,7 @@ try {
   console.error('[cloudwave] equalizer failed to start', e);
 }
 
-const VERSION = '0.2.3';
+const VERSION = '0.2.4';
 const $ = (sel) => document.querySelector(sel);
 
 // SoundCloud's player bar selectors. If SoundCloud changes its markup, fix them here.
@@ -618,6 +618,7 @@ contextBridge.exposeInMainWorld('cloudwaveShell', {
   update: () => updateState,
   installUpdate: () => ipcRenderer.send('update:install'),
   service: (name) => services.get(String(name)) || null,
+  reportLyrics: (r) => ipcRenderer.send('lyrics:report', r && typeof r === 'object' ? { ...r } : null),
   reportVolume(level) {
     fineLevel = Math.max(0, Math.min(1, Number(level) || 0));
     checkVolume();

@@ -152,6 +152,11 @@
   .perk { padding: 12px 14px; border-radius: 10px; background: var(--cw-surface); border: 1px solid var(--cw-border); }
   .perk b { display: block; margin-bottom: 2px; }
   .perk small { color: var(--cw-muted); }
+  .gen-path { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; }
+  .card.danger { border-color: color-mix(in srgb, #e5484d 35%, var(--cw-border)); }
+  .btn.danger { color: #fff; background: #e5484d; border-color: #e5484d; }
+  .btn.danger:hover { filter: brightness(1.08); }
+  .btn[disabled] { opacity: .45; cursor: default; }
   .btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; }
   dialog.code-view { width: min(900px, 92vw); max-height: 86vh; padding: 0; border: 1px solid var(--cw-border); border-radius: 12px; background: var(--cw-surface); color: var(--cw-text); }
   dialog.code-view::backdrop { background: rgba(0,0,0,.6); }
@@ -168,7 +173,8 @@
 <div class="top"><span>Settings</span><button id="close" title="Close">✕</button></div>
 <div class="layout">
   <nav>
-    <button data-tab="themes" class="active">Themes</button>
+    <button data-tab="general" class="active">General</button>
+    <button data-tab="themes">Themes</button>
     <button data-tab="eq">Equalizer</button>
     <button data-tab="shortcuts">Shortcuts</button>
     <button data-tab="market">Marketplace</button>
@@ -178,7 +184,24 @@
     <button data-tab="about">About</button>
   </nav>
   <main>
-    <section id="themes" class="active">
+    <section id="general" class="active">
+      <h2>General</h2>
+      <p class="sub" id="genSub">Cloudwave</p>
+      <div class="card"><div class="grow"><b id="genVersion">Cloudwave</b><div class="muted" id="genUpdate">…</div></div>
+        <button class="btn" id="genCheck">Check for updates</button>
+        <button class="btn primary" id="genInstall" hidden>Update</button></div>
+      <div class="card"><div class="grow"><b>Automatic updates</b><div class="muted">Download and install new versions by themselves. When off, an <b>Update</b> button shows up instead and nothing downloads until you click it.</div></div>
+        <label class="switch"><input type="checkbox" id="genAuto"><span></span></label></div>
+      <div class="card"><div class="grow"><b>Open when Windows starts</b><div class="muted">Start Cloudwave when you sign in to Windows.</div></div>
+        <label class="switch"><input type="checkbox" id="genLogin"><span></span></label></div>
+      <div class="card"><div class="grow"><b>Installation</b><div class="muted gen-path" id="genPath"></div></div>
+        <button class="btn" id="genShowInstall">Open folder</button>
+        <button class="btn" id="genShowData" title="Settings, themes, extensions and your login">Open data folder</button></div>
+      <div class="card danger"><div class="grow"><b>Uninstall Cloudwave</b><div class="muted">Removes the app from this PC. You'll be asked to confirm.</div></div>
+        <button class="btn danger" id="genUninstall">Uninstall…</button></div>
+    </section>
+
+    <section id="themes">
       <h2>Themes</h2>
       <p class="sub">Restyle Cloudwave and SoundCloud. Add your own <code>.css</code> files to the themes folder.</p>
       <div class="actions">
@@ -292,7 +315,7 @@
       <h2>Cloudwave</h2>
       <p class="sub">A desktop SoundCloud client with themes, extensions and Discord Rich Presence. Not affiliated with SoundCloud.</p>
       <div class="card"><div class="grow"><b>Shortcuts</b><div class="muted">
-        <code>Ctrl+,</code> settings · <code>Ctrl+R</code> reload · <code>Alt+←/→</code> back/forward · <code>F12</code> SoundCloud devtools
+        See and change them all in the <b>Shortcuts</b> tab.
       </div></div></div>
     </section>
   </main>
@@ -1067,6 +1090,58 @@
   build();
   cw.invoke('settings:get').then(load);
   cw.on('settings:changed', load); // e.g. after restoring a backup
+})();
+</script>
+<script>
+// ---------------------------------------------------------------- general
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let info = null;
+  const ago = (t) => {
+    if (!t) return '';
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+  };
+
+  function renderUpdate(u) {
+    const st = u?.status || 'idle';
+    const msg = !info?.installed
+      ? 'Updates only work in the installed app (this is a development run).'
+      : st === 'checking' ? 'Checking for updates…'
+      : st === 'downloading' ? `Downloading v${u.version || ''}… ${u.percent || 0}%`
+      : st === 'ready' ? `v${u.version} is ready. Restart Cloudwave to finish updating.`
+      : st === 'available' ? `v${u.version} is available.`
+      : u?.error ? `Couldn't check for updates: ${u.error}`
+      : u?.checked ? `You're up to date (checked ${ago(u.checked)}).`
+      : 'You’re on the latest version we know of.';
+    $('genUpdate').textContent = msg;
+    $('genCheck').disabled = !info?.installed || ['checking', 'downloading', 'ready'].includes(st);
+    $('genInstall').hidden = !(st === 'ready' || st === 'available');
+    $('genInstall').textContent = st === 'ready' ? 'Restart and update' : `Download and install v${u?.version || ''}`;
+  }
+
+  async function load() {
+    info = await cw.invoke('app:info');
+    $('genVersion').textContent = `Cloudwave ${info.version}`;
+    $('genSub').textContent = 'Startup, updates and this installation.';
+    $('genAuto').checked = info.autoUpdates;
+    $('genLogin').checked = info.openAtLogin;
+    $('genPath').textContent = info.installDir || 'Not installed (development run)';
+    for (const id of ['genAuto', 'genLogin', 'genShowInstall', 'genUninstall']) $(id).disabled = !info.installed;
+    renderUpdate(info.update);
+  }
+
+  $('genCheck').onclick = () => cw.send('app:checkUpdates');
+  $('genInstall').onclick = () => cw.send('update:install');
+  $('genAuto').onchange = () => cw.invoke('settings:set', 'updates.auto', $('genAuto').checked);
+  $('genLogin').onchange = () => cw.invoke('settings:set', 'openAtLogin', $('genLogin').checked);
+  $('genShowInstall').onclick = () => cw.send('app:showInstall');
+  $('genShowData').onclick = () => cw.send('app:showData');
+  $('genUninstall').onclick = () => cw.invoke('app:uninstall');
+  cw.on('update:state', renderUpdate);
+  setInterval(() => info && renderUpdate(info.update), 60000); // keep "checked x min ago" fresh
+  cw.on('update:state', (u) => info && (info.update = u));
+  load();
 })();
 </script>
 <script>

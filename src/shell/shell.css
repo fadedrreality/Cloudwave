@@ -230,6 +230,13 @@ input.vol::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height:
 
 /* ---------------------------------------------------------------- lyrics mode (NetEase-style) */
 .flyr { display: none; }
+.lyrreport {
+  position: absolute; right: 0; bottom: 6px; z-index: 2; font-size: 12px; color: rgba(255, 255, 255, .55);
+  padding: 4px 10px; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity .25s, color .15s, background .15s;
+}
+.flyr.has-lyrics:hover .lyrreport, .lyrreport:disabled { opacity: 1; pointer-events: auto; }
+.lyrreport:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+.lyrreport:disabled { cursor: default; background: none; color: rgba(255, 255, 255, .7); }
 .full.lyrics-on .fbody {
   max-width: 1320px; height: 100vh; align-self: stretch; overflow: hidden; padding: 56px 48px 40px;
   display: grid; grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.1fr); gap: 48px; align-items: stretch;

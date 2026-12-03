@@ -146,7 +146,7 @@ const winCtl = el(
 );
 const brandTop = el('div', 'brand', el('i', 'logo'), el('span', '', 'Cloudwave'));
 // Discord-style "an update is ready" button; restarts into the new version.
-const updateBtn = el('button', 'update', icon('download'), el('span', '', 'Update ready'));
+const updateBtn = el('button', 'update', icon('download'), el('span', '', 'Update'));
 updateBtn.type = 'button';
 updateBtn.title = 'Restart to install the update';
 updateBtn.addEventListener('click', () => api.installUpdate());
@@ -374,7 +374,13 @@ const lyrMsg = el('div', 'lyrmsg');
 const lyrNote = el('div', 'lyrnote');
 const lyrPlain = el('div', 'lyrplain');
 const lyrWrap = el('div', 'lyrwrap', lyrList, lyrPlain);
-const lyrPanel = el('div', 'flyr', lyrNote, lyrWrap, lyrMsg);
+// "Wrong lyrics?": shows on hover, quietly, at the bottom of the lyrics. It skips that match for
+// this track (the next best one shows, if any) and reports it to Cloudwave's server.
+const lyrReport = el('button', 'lyrreport', 'Wrong lyrics?');
+lyrReport.type = 'button';
+lyrReport.title = 'These lyrics are for a different song';
+lyrReport.addEventListener('click', reportWrongLyrics);
+const lyrPanel = el('div', 'flyr', lyrNote, lyrWrap, lyrMsg, lyrReport);
 
 const full = el(
   'div',
@@ -751,6 +757,29 @@ function lyricsMessage(text) {
   lyrMsg.style.display = text ? '' : 'none';
 }
 
+async function reportWrongLyrics() {
+  const s = state;
+  const svc = lyricsService();
+  if (!s?.url || !svc?.reportWrong || lyrReport.disabled) return;
+  lyrReport.disabled = true;
+  lyrReport.textContent = 'Thanks! Looking for the right ones…';
+  const track = { title: s.title, artist: s.artist, url: s.url, duration: s.duration };
+  let out = null;
+  try {
+    out = await svc.reportWrong(track);
+  } catch {}
+  api.reportLyrics?.({ ...track, lrclibId: out?.id ?? null });
+  lyricsCache.delete(s.url);
+  if (out?.result && !out.result.error) lyricsCache.set(s.url, out.result);
+  lyr.url = ''; // draw again with the new match
+  await loadLyrics();
+  lyrReport.textContent = 'Reported. Thanks!';
+  setTimeout(() => {
+    lyrReport.textContent = 'Wrong lyrics?';
+    lyrReport.disabled = false;
+  }, 4000);
+}
+
 async function loadLyrics() {
   const s = state;
   if (!s || !lyricsService()) return;
@@ -765,6 +794,7 @@ async function loadLyrics() {
   lyrNote.textContent = '';
   lyrList.style.transform = 'translateY(0)';
   lyricsMessage('Looking for lyrics…');
+  lyrPanel.classList.remove('has-lyrics');
   lyr.loading = 'busy';
 
   let res = lyricsCache.get(s.url);
@@ -779,6 +809,7 @@ async function loadLyrics() {
   if (lyr.url !== s.url) return; // the track changed meanwhile
   lyr.loading = res?.error ? 'failed' : 'done';
 
+  lyrPanel.classList.toggle('has-lyrics', !!(res && !res.error && !res.instrumental && (res.synced?.length || res.plain)));
   if (!res || res.error) return lyricsMessage("Couldn't reach the lyrics service.");
   if (res.instrumental) return lyricsMessage('Instrumental  ♪');
   if (res.synced && res.synced.length) {
@@ -892,10 +923,12 @@ top.addEventListener('dblclick', (e) => {
   if (e.target === top || e.target.classList.contains('drag')) api.win('maximize');
 });
 
+// Ready to install, or (automatic updates off) available to download.
 function renderUpdate(s) {
-  const ready = s?.status === 'ready';
-  updateBtn.style.display = ready ? '' : 'none';
-  if (ready && s.version) updateBtn.title = `Restart to update to v${s.version}`;
+  const st = s?.status;
+  updateBtn.style.display = st === 'ready' || st === 'available' || (st === 'downloading' && s.manual) ? '' : 'none';
+  updateBtn.querySelector('span').textContent = st === 'downloading' ? `${s.percent || 0}%` : 'Update';
+  updateBtn.title = st === 'ready' ? `Restart to update to v${s.version}` : `Download and install v${s.version || ''}`;
 }
 api.on('update', renderUpdate);
 renderUpdate(api.update());

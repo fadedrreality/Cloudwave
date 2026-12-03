@@ -75,7 +75,7 @@
   </div>
 
   <div class="right">
-    <button class="update" id="update" title="Restart to install the update" style="display:none">Update ready</button>
+    <button class="update" id="update" title="Restart to install the update" style="display:none">Update</button>
     <div id="pages" class="pages"></div>
     <button class="icon-btn" id="settings" title="Settings (Ctrl+,)"><svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.68 8.48a.5.5 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
     <div class="win">
@@ -136,7 +136,11 @@
     }
   }
   cw.on('pages', renderPages);
-  const renderUpdate = (s) => { $('update').style.display = s && s.status === 'ready' ? '' : 'none'; };
+  const renderUpdate = (s) => {
+    const st = s && s.status;
+    $('update').style.display = st === 'ready' || st === 'available' || (st === 'downloading' && s.manual) ? '' : 'none';
+    $('update').textContent = st === 'downloading' ? `${s.percent || 0}%` : 'Update';
+  };
   $('update').onclick = () => cw.send('update:install');
   cw.on('update:state', renderUpdate);
   cw.invoke('update:state').then(renderUpdate);

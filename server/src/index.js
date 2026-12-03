@@ -362,6 +362,8 @@ async function route(request, env) {
   }
 
   if (M === 'GET' && p === '/video') return findVideo(url, request, env);
+  if (M === 'POST' && p === '/lyrics/report') return reportLyrics(request, env);
+  if (M === 'GET' && p === '/admin/lyrics-reports') return adminLyricsReports(request, env);
   if (M === 'GET' && p === '/extensions') return listExtensions(env);
   if (M === 'POST' && p === '/extensions') return publish(request, env);
   if (M === 'GET' && p === '/me/extensions') return myExtensions(request, env);
@@ -374,6 +376,38 @@ async function route(request, env) {
   if (M === 'POST' && (m = /^\/admin\/extensions\/([a-z0-9-]{2,40})\/(approve|reject)$/.exec(p))) return adminDecide(request, env, m[1], m[2]);
 
   fail(404, 'Not found');
+}
+
+// ---------------------------------------------------------------- lyrics reports
+// POST /lyrics/report { url, title, artist, duration, lrclibId } — someone pressed "Wrong lyrics?"
+// in the full-screen player. Anyone may report (no account needed), a few times an hour.
+// GET /admin/lyrics-reports — the most reported tracks, for admins.
+
+const LYRICS_REPORTS_PER_HOUR = 20;
+
+async function reportLyrics(request, env) {
+  const ip = hex(await sha256(request.headers.get('CF-Connecting-IP') || 'unknown')).slice(0, 16);
+  if (await limited(env, `lyrics:${ip}`, LYRICS_REPORTS_PER_HOUR, 3600 * 1000)) fail(429, 'Too many reports. Try again in a bit.');
+  const b = await body(request, 4096);
+  const str = (v, n) => String(v ?? '').trim().slice(0, n);
+  const url = str(b.url, 300);
+  if (!/^https:\/\/soundcloud\.com\//.test(url)) fail(400, 'Which track?');
+  const lrclibId = Number.isInteger(b.lrclibId) && b.lrclibId > 0 ? b.lrclibId : null;
+  await env.DB.prepare(
+    'INSERT OR REPLACE INTO lyrics_reports (url, reporter, title, artist, duration, lrclib_id, created) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).bind(url, ip, str(b.title, 200), str(b.artist, 120), Math.round(Number(b.duration) || 0), lrclibId, Date.now()).run();
+  return json({ ok: true });
+}
+
+async function adminLyricsReports(request, env) {
+  const me = await auth(request, env);
+  if (!me.admin) fail(403, 'Admins only');
+  const { results } = await env.DB.prepare(
+    `SELECT url, MAX(title) AS title, MAX(artist) AS artist, MAX(duration) AS duration,
+       GROUP_CONCAT(DISTINCT lrclib_id) AS lrclib_ids, COUNT(*) AS reports, MAX(created) AS last
+     FROM lyrics_reports GROUP BY url ORDER BY reports DESC, last DESC LIMIT 200`
+  ).all();
+  return json(results);
 }
 
 // ---------------------------------------------------------------- music videos

@@ -75,3 +75,15 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   n INTEGER NOT NULL,
   expires INTEGER NOT NULL
 );
+
+-- "Wrong lyrics?" reports from the full-screen player. One row per track per reporter.
+CREATE TABLE IF NOT EXISTS lyrics_reports (
+  url TEXT NOT NULL,              -- the SoundCloud track
+  reporter TEXT NOT NULL,         -- hashed IP, only to count each person once
+  title TEXT,
+  artist TEXT,
+  duration INTEGER,
+  lrclib_id INTEGER,              -- the lrclib.net entry that was shown, if any
+  created INTEGER NOT NULL,
+  PRIMARY KEY (url, reporter)
+);
