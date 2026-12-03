@@ -13,6 +13,7 @@ const updater = require('./updater');
 const vault = require('./token-vault');
 const cloud = require('./cloud');
 const shortcuts = require('./shortcuts');
+const social = require('./social');
 const fs = require('fs');
 
 const SC_HOME = 'https://soundcloud.com/';
@@ -61,7 +62,10 @@ async function start() {
     broadcastUi('rpc:status', s);
   });
   rpc.configure(store.get('rpc'));
-  cloud.on('state', (s) => broadcastUi('account:state', s));
+  cloud.on('state', (s) => {
+    broadcastUi('account:state', s);
+    if (sc && !sc.webContents.isDestroyed()) sc.webContents.send('social:account', social.account());
+  });
   cloud.init({ store, collect: collectBackup, apply: applyBackup }).catch(() => {});
   nativeTheme.themeSource = content.getTheme(store.get('theme'))?.scheme || 'dark'; // dark before first paint
   createMainWindow({ hidden: !!splash });
@@ -226,7 +230,8 @@ async function injectShell() {
     `(function(css){
 ${readShell('shell.js')}
 ${readShell('views.js')}
-})(${JSON.stringify(readShell('shell.css') + readShell('views.css'))});
+${readShell('social.js')}
+})(${JSON.stringify(readShell('shell.css') + readShell('views.css') + readShell('social.css'))});
 ` +
     '//# sourceURL=cloudwave-shell://shell.js';
   // Not awaited: executeJavaScript can wait for the whole page to finish loading.
@@ -620,6 +625,7 @@ ipcMain.on('np:update', (e, data) => {
   if (!sc || e.sender !== sc.webContents) return;
   nowPlaying = data;
   rpc.update(data);
+  social.onPlayer(data);
   broadcastUi('np', data);
   updateWindowTitle();
 });
@@ -680,6 +686,13 @@ ipcMain.on('lyrics:report', (e, r) => {
   };
   cloud.api('POST', '/lyrics/report', data, { anonymous: true }).catch((err) => DEV && console.log('[lyrics report]', err.message));
 });
+
+// Profiles and friends: the Friends view in the page asks through here (src/social.js checks it all).
+ipcMain.handle('social:call', (e, op, args) => {
+  if (!sc || e.sender !== sc.webContents) throw new Error('not allowed');
+  return social.call(String(op), args);
+});
+app.on('before-quit', () => social.stop());
 
 ipcMain.handle('account:get', () => {
   cloud.refresh();

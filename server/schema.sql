@@ -87,3 +87,71 @@ CREATE TABLE IF NOT EXISTS lyrics_reports (
   created INTEGER NOT NULL,
   PRIMARY KEY (url, reporter)
 );
+
+-- Profiles: what people show on their Cloudwave profile. One row per user, made on first save.
+CREATE TABLE IF NOT EXISTS profiles (
+  user_id TEXT PRIMARY KEY,
+  bio TEXT NOT NULL DEFAULT '',
+  banner TEXT NOT NULL DEFAULT 'aurora', -- a preset name, or 'art' (banner_art)
+  banner_art TEXT,                -- SoundCloud artwork URL (i*.sndcdn.com) when banner = 'art'
+  accent TEXT NOT NULL DEFAULT '',  -- #rrggbb, '' = theme's
+  private INTEGER NOT NULL DEFAULT 0,        -- 1: only friends see the profile
+  share_activity INTEGER NOT NULL DEFAULT 1, -- 1: friends see what you're playing
+  show_stats INTEGER NOT NULL DEFAULT 1,     -- 1: monthly stats on the profile
+  updated INTEGER NOT NULL
+);
+
+-- Favorite songs on a profile, in order (pos).
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id TEXT NOT NULL,
+  pos INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL DEFAULT '',
+  artwork TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, url)
+);
+
+-- Friends. A request is a row with accepted = 0 (from -> to); accepting sets accepted = 1.
+-- Each friendship is one row, whoever asked first.
+CREATE TABLE IF NOT EXISTS friends (
+  from_id TEXT NOT NULL,
+  to_id TEXT NOT NULL,
+  accepted INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (from_id, to_id)
+);
+CREATE INDEX IF NOT EXISTS friends_to ON friends(to_id);
+
+-- What each person is playing right now (only sent while they share it). Old rows mean offline.
+CREATE TABLE IF NOT EXISTS presence (
+  user_id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL DEFAULT '',
+  artwork TEXT NOT NULL DEFAULT '',
+  playing INTEGER NOT NULL DEFAULT 1,
+  updated INTEGER NOT NULL
+);
+
+-- Monthly listening stats: plays per track per month ('2026-12').
+CREATE TABLE IF NOT EXISTS plays (
+  user_id TEXT NOT NULL,
+  month TEXT NOT NULL,
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL DEFAULT '',
+  artwork TEXT NOT NULL DEFAULT '',
+  duration INTEGER NOT NULL DEFAULT 0,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, month, url)
+);
+
+-- "Report profile" (bio or name breaking the rules). One per reporter.
+CREATE TABLE IF NOT EXISTS profile_reports (
+  user_id TEXT NOT NULL,
+  reporter TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (user_id, reporter)
+);

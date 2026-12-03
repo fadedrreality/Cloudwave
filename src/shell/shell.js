@@ -40,7 +40,12 @@ const I = {
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8m0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4',
   lyrics: 'M4 5h11v2H4zm0 4h11v2H4zm0 4h7v2H4zm13-8v8.2a3 3 0 1 0 2 2.8V8h3V5z',
   download: 'M5 20h14v-2H5zM19 9h-4V3H9v6H5l7 7z',
+  friends: 'M16.5 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6m7.5 3c-1.8 0-5.5.9-5.5 2.8V19h11v-2.2c0-1.9-3.7-2.8-5.5-2.8M9 13c-2.3 0-7 1.2-7 3.5V19h7v-2.2c0-.9.3-2.3 2.4-3.5C10.5 13.1 9.7 13 9 13',
+  star: 'M12 17.3 18.2 21l-1.6-7L22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.4 14l-1.6 7z',
+  starLine: 'M22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.4 14l-1.6 7L12 17.3 18.2 21l-1.6-7zM12 15.4l-3.8 2.3 1-4.3-3.3-2.9 4.4-.4L12 6.1l1.7 4 4.4.4-3.3 2.9 1 4.3z',
 };
+// Filled in by social.js (profiles and friends), which runs after this file in the same scope.
+const socialHooks = { open: null, close: null, isOpen: () => false, badge: 0 };
 
 const NAV = [
   { id: 'home', label: 'Home', href: '/discover', icon: 'home', match: /^\/(discover)?$/ },
@@ -424,9 +429,21 @@ function navItem(item) {
   b.dataset.id = item.id;
   b.setAttribute('part', 'nav-item');
   b.addEventListener('click', () => {
+    socialHooks.close?.();
     api.closePage();
     api.navigate(item.href);
   });
+  return b;
+}
+// Friends: Cloudwave's own view (social.js), not a SoundCloud page.
+const FRIENDS = { id: 'friends', label: 'Friends', icon: 'friends' };
+function friendsItem() {
+  const b = el('button', 'item', icon(FRIENDS.icon), el('span', 'lbl', FRIENDS.label));
+  b.type = 'button';
+  b.title = FRIENDS.label;
+  b.dataset.id = FRIENDS.id;
+  b.setAttribute('part', 'nav-item');
+  b.addEventListener('click', () => (socialHooks.isOpen() ? socialHooks.close?.() : socialHooks.open?.()));
   return b;
 }
 let pageState = api.pages();
@@ -434,10 +451,11 @@ let pageState = api.pages();
 function renderNav() {
   navBox.replaceChildren(
     ...NAV.map(navItem),
+    friendsItem(),
     el('div', 'sect', 'Your music'),
     ...MINE.map(navItem)
   );
-  tabs.replaceChildren(...NAV.map(navItem), navItem(MINE[0]));
+  tabs.replaceChildren(...NAV.map(navItem), navItem(MINE[0]), friendsItem());
   if (pageState.pages.length) {
     navBox.append(el('div', 'sect', 'Extensions'));
     for (const p of pageState.pages) {
@@ -447,7 +465,10 @@ function renderNav() {
         b.title = p.title;
         b.dataset.page = p.id;
         b.setAttribute('part', 'nav-item');
-        b.addEventListener('click', () => api.openPage(p.id));
+        b.addEventListener('click', () => {
+          socialHooks.close?.();
+          api.openPage(p.id);
+        });
         return b;
       };
       navBox.append(make());
@@ -469,12 +490,17 @@ window.addEventListener('resize', fitTabs);
 function markActive() {
   const path = location.pathname;
   const active = pageState.active;
+  const social = socialHooks.isOpen();
   for (const b of root.querySelectorAll('.item')) {
     let on;
-    if (b.dataset.page) on = b.dataset.page === active;
+    if (b.dataset.id === FRIENDS.id) {
+      on = social;
+      if (socialHooks.badge) b.dataset.badge = String(socialHooks.badge);
+      else delete b.dataset.badge;
+    } else if (b.dataset.page) on = !social && b.dataset.page === active;
     else {
       const item = [...NAV, ...MINE].find((i) => i.id === b.dataset.id);
-      on = !active && !!item && item.match.test(path);
+      on = !social && !active && !!item && item.match.test(path);
     }
     b.classList.toggle('active', on);
   }

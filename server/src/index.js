@@ -325,6 +325,276 @@ async function adminDecide(request, env, id, decision) {
   return json({ ok: true, status });
 }
 
+// ---------------------------------------------------------------- profiles and friends
+// Everyone signed in to Cloudwave has a profile: Discord name and avatar, a bio, a banner (a
+// preset gradient or a favorite song's artwork), favorite songs and monthly listening stats.
+// Profiles are public to Cloudwave users unless set to private (friends only). Friends see what
+// each other is playing, unless someone turns that off. Only SoundCloud links and SoundCloud
+// artwork are accepted, so profiles can't point anywhere else or load pictures from other hosts.
+
+const BANNERS = new Set(['aurora', 'sunset', 'ocean', 'forest', 'candy', 'ember', 'violet', 'mono']);
+const MAX_FAVORITES = 12;
+const MAX_FRIENDS = 300;
+const FRIEND_REQUESTS_PER_DAY = 40;
+const LIVE_MS = 6 * 60 * 1000; // presence older than this means they stopped or closed Cloudwave
+const MAX_BIO = 300;
+
+const isTrackUrl = (u) => /^https:\/\/soundcloud\.com\/[^\s"'<>]{1,250}$/.test(u);
+const isArtwork = (u) => /^https:\/\/i\d*\.sndcdn\.com\/[\w.\-/]{1,200}$/.test(u);
+const line = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
+const userId = (id) => (/^\d{5,25}$/.test(String(id)) ? String(id) : fail(404, 'No such person'));
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+// A track sent by the app: { url, title, artist, artwork, duration } or null if it isn't valid.
+function trackIn(t) {
+  if (!t || typeof t !== 'object') return null;
+  const url = line(t.url, 300).replace(/[?#].*$/, '');
+  const title = line(t.title, 200);
+  if (!isTrackUrl(url) || !title) return null;
+  const artwork = line(t.artwork, 300);
+  return {
+    url,
+    title,
+    artist: line(t.artist, 120),
+    artwork: isArtwork(artwork) ? artwork : '',
+    duration: Math.max(0, Math.min(6 * 3600, Math.round(Number(t.duration) || 0))),
+  };
+}
+
+// How `me` and `other` are connected: self | friends | outgoing (me asked) | incoming | none.
+async function relation(env, me, other) {
+  if (me === other) return 'self';
+  const r = await env.DB.prepare('SELECT from_id, accepted FROM friends WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)')
+    .bind(me, other).first();
+  if (!r) return 'none';
+  if (r.accepted) return 'friends';
+  return r.from_id === me ? 'outgoing' : 'incoming';
+}
+
+function settingsOut(r) {
+  return {
+    bio: r.bio || '',
+    banner: r.banner || 'aurora',
+    bannerArt: r.banner === 'art' ? r.banner_art || '' : '',
+    accent: r.accent || '',
+    private: !!r.private,
+    shareActivity: r.share_activity !== 0,
+    showStats: r.show_stats !== 0,
+  };
+}
+
+const presenceOut = (r) =>
+  r && r.url && Date.now() - r.updated < LIVE_MS
+    ? { url: r.url, title: r.title, artist: r.artist, artwork: r.artwork, playing: !!r.playing, since: r.updated }
+    : null;
+
+async function statsFor(env, id) {
+  const month = thisMonth();
+  const [tracks, artists, totals] = await env.DB.batch([
+    env.DB.prepare('SELECT url, title, artist, artwork, n FROM plays WHERE user_id = ? AND month = ? ORDER BY n DESC, title LIMIT 5').bind(id, month),
+    env.DB.prepare("SELECT artist, SUM(n) AS n FROM plays WHERE user_id = ? AND month = ? AND artist != '' GROUP BY artist ORDER BY n DESC LIMIT 6").bind(id, month),
+    env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS plays, COALESCE(SUM(n * duration), 0) AS secs FROM plays WHERE user_id = ? AND month = ?').bind(id, month),
+  ]);
+  const t = totals.results[0] || {};
+  return { month, plays: t.plays || 0, minutes: Math.round((t.secs || 0) / 60), tracks: tracks.results, artists: artists.results };
+}
+
+async function getProfile(env, viewer, id) {
+  const r = await env.DB.prepare('SELECT u.*, p.* FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?').bind(id).first();
+  if (!r || r.banned) fail(404, 'No such person');
+  const rel = viewer ? await relation(env, viewer, id) : 'none';
+  const { n: friendCount } = await env.DB.prepare('SELECT COUNT(*) AS n FROM friends WHERE accepted = 1 AND (from_id = ?1 OR to_id = ?1)').bind(id).first();
+  const s = settingsOut(r);
+  const out = { ...publicUser(r, env), admin: undefined, relation: rel, friendCount, banner: s.banner, bannerArt: s.bannerArt, accent: s.accent };
+  const close = rel === 'self' || rel === 'friends';
+  if (s.private && !close) return json({ ...out, private: true, limited: true });
+  const { results: favorites } = await env.DB.prepare('SELECT url, title, artist, artwork FROM favorites WHERE user_id = ? ORDER BY pos').bind(id).all();
+  Object.assign(out, { bio: s.bio, private: s.private, favorites });
+  if (s.showStats || rel === 'self') out.stats = await statsFor(env, id);
+  if (close && (s.shareActivity || rel === 'self')) {
+    out.nowPlaying = presenceOut(await env.DB.prepare('SELECT * FROM presence WHERE user_id = ?').bind(id).first());
+  }
+  if (rel === 'self') out.settings = s;
+  return json(out);
+}
+
+async function saveProfile(request, env) {
+  const me = await auth(request, env);
+  const b = await body(request, 8192);
+  const bio = String(b.bio ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_BIO);
+  let banner = BANNERS.has(b.banner) ? b.banner : 'aurora';
+  const art = line(b.bannerArt, 300);
+  if (b.banner === 'art' && isArtwork(art)) banner = 'art';
+  const accent = /^#[0-9a-f]{6}$/i.test(b.accent || '') ? b.accent.toLowerCase() : '';
+  const flag = (v, dflt) => (typeof v === 'boolean' ? (v ? 1 : 0) : dflt);
+  await env.DB.prepare(
+    `INSERT INTO profiles (user_id, bio, banner, banner_art, accent, private, share_activity, show_stats, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET bio = excluded.bio, banner = excluded.banner, banner_art = excluded.banner_art, accent = excluded.accent,
+       private = excluded.private, share_activity = excluded.share_activity, show_stats = excluded.show_stats, updated = excluded.updated`
+  ).bind(me.user.id, bio, banner, banner === 'art' ? art : null, accent, flag(b.private, 0), flag(b.shareActivity, 1), flag(b.showStats, 1), Date.now()).run();
+  if (b.shareActivity === false) await env.DB.prepare('DELETE FROM presence WHERE user_id = ?').bind(me.user.id).run();
+  return getProfile(env, me.user.id, me.user.id);
+}
+
+async function saveFavorites(request, env) {
+  const me = await auth(request, env);
+  const { items } = await body(request, 32 * 1024);
+  if (!Array.isArray(items)) fail(400, 'Bad request');
+  const seen = new Set();
+  const list = [];
+  for (const it of items) {
+    const t = trackIn(it);
+    if (t && !seen.has(t.url)) {
+      seen.add(t.url);
+      list.push(t);
+    }
+  }
+  if (list.length > MAX_FAVORITES) fail(400, `Up to ${MAX_FAVORITES} favorite songs`);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM favorites WHERE user_id = ?').bind(me.user.id),
+    ...list.map((t, i) =>
+      env.DB.prepare('INSERT INTO favorites (user_id, pos, url, title, artist, artwork) VALUES (?, ?, ?, ?, ?, ?)').bind(me.user.id, i, t.url, t.title, t.artist, t.artwork)
+    ),
+  ]);
+  return json({ favorites: list.map(({ duration, ...t }) => t) });
+}
+
+// Everyone `me` is connected to, with their friendship row and what they're playing.
+async function connections(env, me) {
+  const { results } = await env.DB.prepare(
+    `SELECT f.from_id, f.to_id, f.accepted, f.created AS since, u.id, u.username, u.display_name, u.avatar,
+       p.share_activity, pr.url, pr.title, pr.artist, pr.artwork, pr.playing, pr.updated
+     FROM friends f
+     JOIN users u ON u.id = CASE WHEN f.from_id = ?1 THEN f.to_id ELSE f.from_id END
+     LEFT JOIN profiles p ON p.user_id = u.id
+     LEFT JOIN presence pr ON pr.user_id = u.id
+     WHERE (f.from_id = ?1 OR f.to_id = ?1) AND u.banned = 0`
+  ).bind(me).all();
+  return results;
+}
+
+async function listFriends(request, env) {
+  const me = await auth(request, env);
+  const rows = await connections(env, me.user.id);
+  const person = (r, env) => ({ ...publicUser(r, env), admin: undefined });
+  const friends = [], incoming = [], outgoing = [];
+  for (const r of rows) {
+    if (r.accepted) friends.push({ ...person(r, env), nowPlaying: r.share_activity !== 0 ? presenceOut(r) : null });
+    else if (r.to_id === me.user.id) incoming.push({ ...person(r, env), since: r.since });
+    else outgoing.push({ ...person(r, env), since: r.since });
+  }
+  // Playing now first, then paused, then by name.
+  const rank = (f) => (f.nowPlaying ? (f.nowPlaying.playing ? 0 : 1) : 2);
+  friends.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  return json({ friends, incoming, outgoing });
+}
+
+async function searchUsers(url, request, env) {
+  const me = await auth(request, env);
+  const q = line(url.searchParams.get('q'), 40);
+  if (q.length < 2) return json([]);
+  if (await limited(env, `search:${me.user.id}`, 120, 3600 * 1000)) fail(429, 'Too many searches. Try again in a bit.');
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const { results } = await env.DB.prepare(
+    `SELECT id, username, display_name, avatar FROM users
+     WHERE banned = 0 AND id != ?1 AND (username LIKE ?2 ESCAPE '\\' OR display_name LIKE ?2 ESCAPE '\\')
+     ORDER BY (lower(username) = lower(?3) OR lower(display_name) = lower(?3)) DESC, length(username) LIMIT 20`
+  ).bind(me.user.id, like, q).all();
+  const rel = new Map();
+  for (const r of await connections(env, me.user.id)) rel.set(r.id, r.accepted ? 'friends' : r.to_id === me.user.id ? 'incoming' : 'outgoing');
+  return json(results.map((r) => ({ ...publicUser(r, env), admin: undefined, relation: rel.get(r.id) || 'none' })));
+}
+
+async function addFriend(request, env, id) {
+  const me = await auth(request, env);
+  const other = await env.DB.prepare('SELECT id, banned FROM users WHERE id = ?').bind(id).first();
+  if (!other || other.banned) fail(404, 'No such person');
+  const rel = await relation(env, me.user.id, id);
+  if (rel === 'self') fail(400, 'That’s you');
+  if (rel === 'friends' || rel === 'outgoing') return json({ relation: rel });
+  if (rel === 'incoming') {
+    await env.DB.prepare('UPDATE friends SET accepted = 1 WHERE from_id = ? AND to_id = ?').bind(id, me.user.id).run();
+    return json({ relation: 'friends' });
+  }
+  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM friends WHERE from_id = ?1 OR to_id = ?1').bind(me.user.id).first();
+  if (n >= MAX_FRIENDS) fail(400, `You can have up to ${MAX_FRIENDS} friends and requests`);
+  if (await limited(env, `friendreq:${me.user.id}`, FRIEND_REQUESTS_PER_DAY, 24 * 3600 * 1000)) fail(429, 'You sent a lot of requests today. Try again tomorrow.');
+  await env.DB.prepare('INSERT OR IGNORE INTO friends (from_id, to_id, accepted, created) VALUES (?, ?, 0, ?)').bind(me.user.id, id, Date.now()).run();
+  return json({ relation: 'outgoing' });
+}
+
+async function removeFriend(request, env, id) {
+  const me = await auth(request, env);
+  await env.DB.prepare('DELETE FROM friends WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)').bind(me.user.id, id).run();
+  return json({ relation: 'none' });
+}
+
+// The app says what's playing: { track, playing } (track null = stopped / closed).
+async function setPresence(request, env) {
+  const me = await auth(request, env);
+  const b = await body(request, 4096);
+  if (await limited(env, `presence:${me.user.id}`, 90, 600 * 1000)) fail(429, 'Slow down');
+  const p = await env.DB.prepare('SELECT share_activity FROM profiles WHERE user_id = ?').bind(me.user.id).first();
+  const t = trackIn(b.track);
+  if (!t || p?.share_activity === 0) {
+    await env.DB.prepare('DELETE FROM presence WHERE user_id = ?').bind(me.user.id).run();
+    return json({ shared: false });
+  }
+  await env.DB.prepare('INSERT OR REPLACE INTO presence (user_id, url, title, artist, artwork, playing, updated) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(me.user.id, t.url, t.title, t.artist, t.artwork, b.playing === false ? 0 : 1, Date.now()).run();
+  return json({ shared: true });
+}
+
+// One listen (the app sends it after 30 seconds of a track): counts toward this month's stats.
+async function addPlay(request, env) {
+  const me = await auth(request, env);
+  const t = trackIn((await body(request, 4096)).track);
+  if (!t) fail(400, 'Which track?');
+  if (await limited(env, `plays:${me.user.id}`, 150, 3600 * 1000)) fail(429, 'Slow down');
+  await env.DB.prepare(
+    `INSERT INTO plays (user_id, month, url, title, artist, artwork, duration, n) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+     ON CONFLICT(user_id, month, url) DO UPDATE SET n = n + 1, title = excluded.title, artist = excluded.artist,
+       artwork = excluded.artwork, duration = excluded.duration`
+  ).bind(me.user.id, thisMonth(), t.url, t.title, t.artist, t.artwork, t.duration).run();
+  return json({ ok: true });
+}
+
+async function reportProfile(request, env, id) {
+  const me = await auth(request, env);
+  if (id === me.user.id) fail(400, 'That’s you');
+  const reason = line((await body(request, 4096)).reason, 500);
+  if (!reason) fail(400, 'Say what is wrong');
+  await env.DB.prepare('INSERT OR REPLACE INTO profile_reports (user_id, reporter, reason, created) VALUES (?, ?, ?, ?)').bind(id, me.user.id, reason, Date.now()).run();
+  return json({ ok: true });
+}
+
+async function adminProfileReports(request, env) {
+  const me = await auth(request, env);
+  if (!me.admin) fail(403, 'Admins only');
+  const { results } = await env.DB.prepare(
+    `SELECT r.user_id, u.username, u.display_name, u.banned, p.bio, COUNT(*) AS reports, GROUP_CONCAT(r.reason, ' | ') AS reasons, MAX(r.created) AS last
+     FROM profile_reports r JOIN users u ON u.id = r.user_id LEFT JOIN profiles p ON p.user_id = r.user_id
+     GROUP BY r.user_id ORDER BY reports DESC, last DESC LIMIT 100`
+  ).all();
+  return json(results);
+}
+
+// Ban: hides the person everywhere (profile, search, friends' lists) and blocks their sign-in.
+async function adminBan(request, env, id, ban) {
+  const me = await auth(request, env);
+  if (!me.admin) fail(403, 'Admins only');
+  const r = await env.DB.prepare('UPDATE users SET banned = ? WHERE id = ?').bind(ban ? 1 : 0, id).run();
+  if (!r.meta.changes) fail(404, 'No such person');
+  if (ban) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE profiles SET bio = '' WHERE user_id = ?").bind(id),
+      env.DB.prepare('DELETE FROM presence WHERE user_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM profile_reports WHERE user_id = ?').bind(id),
+    ]);
+  }
+  return json({ ok: true, banned: ban });
+}
+
 // ---------------------------------------------------------------- router
 
 async function route(request, env) {
@@ -360,6 +630,28 @@ async function route(request, env) {
       return json({ ok: true });
     }
   }
+
+  if (M === 'GET' && p === '/me/profile') {
+    const me = await auth(request, env);
+    return getProfile(env, me.user.id, me.user.id);
+  }
+  if (M === 'PUT' && p === '/me/profile') return saveProfile(request, env);
+  if (M === 'PUT' && p === '/me/favorites') return saveFavorites(request, env);
+  if (M === 'GET' && p === '/me/friends') return listFriends(request, env);
+  if (M === 'POST' && p === '/me/presence') return setPresence(request, env);
+  if (M === 'POST' && p === '/me/plays') return addPlay(request, env);
+  if (M === 'GET' && p === '/users/search') return searchUsers(url, request, env);
+  if ((m = /^\/profiles\/([^/]+)$/.exec(p)) && M === 'GET') {
+    const me = await auth(request, env, { optional: true });
+    return getProfile(env, me?.user.id || null, userId(m[1]));
+  }
+  if ((m = /^\/profiles\/([^/]+)\/report$/.exec(p)) && M === 'POST') return reportProfile(request, env, userId(m[1]));
+  if ((m = /^\/friends\/([^/]+)$/.exec(p))) {
+    if (M === 'POST') return addFriend(request, env, userId(m[1]));
+    if (M === 'DELETE') return removeFriend(request, env, userId(m[1]));
+  }
+  if (M === 'GET' && p === '/admin/profile-reports') return adminProfileReports(request, env);
+  if (M === 'POST' && (m = /^\/admin\/users\/([^/]+)\/(ban|unban)$/.exec(p))) return adminBan(request, env, userId(m[1]), m[2] === 'ban');
 
   if (M === 'GET' && p === '/video') return findVideo(url, request, env);
   if (M === 'POST' && p === '/lyrics/report') return reportLyrics(request, env);
