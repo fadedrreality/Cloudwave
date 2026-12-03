@@ -12,6 +12,7 @@ const marketplace = require('./marketplace');
 const updater = require('./updater');
 const vault = require('./token-vault');
 const cloud = require('./cloud');
+const shortcuts = require('./shortcuts');
 const fs = require('fs');
 
 const SC_HOME = 'https://soundcloud.com/';
@@ -435,28 +436,81 @@ function openSettings() {
   });
   settingsWin.loadFile(path.join(__dirname, 'ui', 'settings.html'));
   settingsWin.once('ready-to-show', () => settingsWin.show());
-  settingsWin.webContents.on('before-input-event', handleShortcuts);
-  settingsWin.on('closed', () => (settingsWin = null));
+  settingsWin.webContents.on('before-input-event', (e, input) => {
+    if (!recordingShortcut) return handleShortcuts(e, input);
+    // Settings is recording a new shortcut: every key goes to it (even Ctrl+R, which the
+    // default menu would otherwise grab), and nothing else happens.
+    if (input.type !== 'keyDown') return;
+    e.preventDefault();
+    settingsWin.webContents.send('shortcuts:key', shortcuts.comboOf(input));
+  });
+  settingsWin.on('closed', () => {
+    settingsWin = null;
+    recordingShortcut = false;
+  });
 }
+
+// App shortcuts (Settings → Shortcuts). Caught here, before any page sees the keys.
+const APP_ACTIONS = {
+  'app.settings': () => openSettings(),
+  'app.reload': () => sc?.webContents.reload(),
+  'app.back': () => sc?.webContents.navigationHistory.goBack(),
+  'app.forward': () => sc?.webContents.navigationHistory.goForward(),
+  'app.devtools': () => sc?.webContents.openDevTools({ mode: 'detach' }),
+};
+// Electron's default menu also reloads on Ctrl+R and opens DevTools on Ctrl+Shift+I. If those
+// actions were moved to other keys or turned off, the old keys must stop doing it.
+const MENU_KEYS = { 'Ctrl+R': 1, 'Ctrl+Shift+R': 1, 'Ctrl+Shift+I': 1 };
+let recordingShortcut = false;
+let extShortcuts = []; // [{ id, title, keys, ext }] registered by extensions in SoundCloud's page
 
 function handleShortcuts(event, input) {
   if (input.type !== 'keyDown') return;
-  const ctrl = input.control || input.meta;
-  if (ctrl && input.key === ',') {
+  const combo = shortcuts.comboOf(input);
+  if (!combo) return;
+  const overrides = store.get('shortcuts') || {};
+  for (const def of shortcuts.APP) {
+    if (shortcuts.effective(def, overrides) !== combo) continue;
     event.preventDefault();
-    openSettings();
-  } else if (input.key === 'F12' || (ctrl && input.shift && input.key.toLowerCase() === 'i')) {
+    APP_ACTIONS[def.id]();
+    return;
+  }
+  // A player or extension shortcut: normally SoundCloud's page handles it. The title bar has no
+  // text fields, so from there it's sent over; keys the default menu would grab are sent over too.
+  const page = [...shortcuts.PLAYER, ...extShortcuts].find((def) => shortcuts.effective(def, overrides) === combo);
+  const fromBar = bar && this === bar.webContents;
+  if (page && (fromBar || MENU_KEYS[combo])) {
     event.preventDefault();
-    sc?.webContents.openDevTools({ mode: 'detach' });
-  } else if (ctrl && input.key.toLowerCase() === 'r' && !input.shift) {
+    sc?.webContents.send('shortcuts:run', page.id);
+    return;
+  }
+  if (MENU_KEYS[combo]) {
     event.preventDefault();
-    sc?.webContents.reload();
-  } else if (input.alt && input.key === 'ArrowLeft') {
-    sc?.webContents.navigationHistory.goBack();
-  } else if (input.alt && input.key === 'ArrowRight') {
-    sc?.webContents.navigationHistory.goForward();
+    // Until the user changes the DevTools shortcut, Ctrl+Shift+I opens them too (as it always did).
+    if (combo === 'Ctrl+Shift+I' && !Object.hasOwn(overrides, 'app.devtools')) APP_ACTIONS['app.devtools']();
   }
 }
+
+ipcMain.on('shortcuts:get', (e) => {
+  e.returnValue = { player: shortcuts.PLAYER, overrides: store.get('shortcuts') || {} };
+});
+ipcMain.on('shortcuts:ext', (e, list) => {
+  if (!sc || e.sender !== sc.webContents || !Array.isArray(list)) return;
+  extShortcuts = list
+    .slice(0, 200)
+    .filter((d) => d && /^[a-z0-9._-]{1,40}\/[a-z0-9._-]{1,40}$/i.test(d.id) && shortcuts.validCombo(d.keys))
+    .map((d) => ({ id: d.id, title: String(d.title || d.id).slice(0, 60), keys: d.keys, ext: String(d.ext || '').slice(0, 60) }));
+  broadcastUi('shortcuts:list');
+});
+ipcMain.handle('shortcuts:list', () => ({
+  player: shortcuts.PLAYER,
+  app: shortcuts.APP,
+  ext: extShortcuts,
+  overrides: store.get('shortcuts') || {},
+}));
+ipcMain.on('shortcuts:recording', (e, on) => {
+  if (settingsWin && e.sender === settingsWin.webContents) recordingShortcut = !!on;
+});
 
 // ---------------------------------------------------------------- themes & extensions
 
@@ -663,6 +717,7 @@ async function collectBackup() {
       extensions: s.extensions,
       rpc: { enabled: s.rpc.enabled, showPaused: s.rpc.showPaused, showButton: s.rpc.showButton },
       eq: s.eq,
+      shortcuts: s.shortcuts,
     },
     themes,
     extensions,
@@ -687,6 +742,7 @@ async function applyBackup(data) {
   for (const [k, v] of Object.entries(s.extensions || {})) if (/^[a-z0-9._-]+$/.test(k) && typeof v === 'boolean') store.set(`extensions.${k}`, v);
   for (const k of ['enabled', 'showPaused', 'showButton']) if (typeof s.rpc?.[k] === 'boolean') store.set(`rpc.${k}`, s.rpc[k]);
   if (cleanEq(s.eq)) store.set('eq', cleanEq(s.eq));
+  if (s.shortcuts) store.set('shortcuts', shortcuts.clean(s.shortcuts));
   rpc.configure(store.get('rpc'));
   await applyThemeToSoundCloud();
   broadcastUi('theme:changed', currentThemeCss());
@@ -780,6 +836,9 @@ ipcMain.handle('settings:set', async (_e, key, value) => {
   } else if (key === 'eq' && cleanEq(value)) {
     store.set('eq', cleanEq(value));
     pushEq();
+  } else if (key === 'shortcuts' && value && typeof value === 'object') {
+    store.set('shortcuts', shortcuts.clean(value));
+    sc?.webContents.send('shortcuts:changed', store.get('shortcuts'));
   } else if (key === 'rpc.clientId' && typeof value === 'string') {
     store.set(key, value.trim());
     rpc.configure(store.get('rpc'));

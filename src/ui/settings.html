@@ -120,6 +120,21 @@
   }
   .eqband.pre input[type=range]::-webkit-slider-thumb { background: var(--cw-text); }
   .eqsep { grid-row: 2; align-self: stretch; border-left: 1px solid var(--cw-border); margin: 0 4px 22px; }
+  /* shortcuts */
+  .scgroup { border: 1px solid var(--cw-border); background: var(--cw-surface); border-radius: var(--cw-radius); margin-bottom: 18px; overflow: hidden; }
+  .scrow { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 16px; border-top: 1px solid var(--cw-border); }
+  .scrow:first-child { border-top: 0; }
+  .scrow .grow { flex: 1; min-width: 0; }
+  .scrow .note { display: block; font-size: 12px; color: var(--cw-accent); margin-top: 2px; }
+  .sckey { min-width: 150px; min-height: 34px; display: inline-flex; justify-content: center; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 8px;
+    border: 1px solid var(--cw-border); background: var(--cw-bg); color: var(--cw-text); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .sckey:hover { border-color: var(--cw-muted); }
+  .sckey kbd { font: 600 12px/1 inherit; font-family: inherit; padding: 3px 6px; border-radius: 5px; background: var(--cw-surface-2); border: 1px solid var(--cw-border); border-bottom-width: 2px; }
+  .sckey.off { color: var(--cw-muted); font-style: italic; }
+  .sckey.rec { border-color: var(--cw-accent); box-shadow: 0 0 0 1px var(--cw-accent); color: var(--cw-accent); }
+  .screset { width: 28px; height: 28px; border-radius: 8px; border: 0; background: transparent; color: var(--cw-muted); cursor: pointer; font-size: 16px; visibility: hidden; }
+  .screset:hover { color: var(--cw-text); background: var(--cw-surface-2); }
+  .screset.on { visibility: visible; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
   .chip { border: 1px solid var(--cw-border); background: var(--cw-surface); color: var(--cw-muted); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 12.5px; }
   .chip:hover { color: var(--cw-text); border-color: var(--cw-muted); }
@@ -155,6 +170,7 @@
   <nav>
     <button data-tab="themes" class="active">Themes</button>
     <button data-tab="eq">Equalizer</button>
+    <button data-tab="shortcuts">Shortcuts</button>
     <button data-tab="market">Marketplace</button>
     <button data-tab="extensions">Extensions</button>
     <button data-tab="discord">Discord</button>
@@ -188,6 +204,15 @@
       <div class="actions"><button class="btn" id="eqReset">Reset to flat</button></div>
       <p class="muted" style="font-size:12.5px;line-height:1.6">Tip: boosting a lot of bands makes everything louder and can distort. If it sounds harsh, lower the
         <b>Preamp</b>. Cloudwave also leaves some headroom automatically and catches peaks before they clip.</p>
+    </section>
+
+    <section id="shortcuts">
+      <h2>Shortcuts</h2>
+      <p class="sub">Click a shortcut and press the new keys. <b>Backspace</b> turns it off, <b>Esc</b> cancels.</p>
+      <div id="scList"></div>
+      <div class="actions"><button class="btn" id="scResetAll">Reset all to defaults</button></div>
+      <p class="muted" style="font-size:12.5px;line-height:1.6">Player and extension shortcuts don't fire while you're typing in a text field, unless they use Ctrl or Alt.
+        App shortcuts need Ctrl, Alt or an F-key. Giving a shortcut keys that another one already uses takes them from the other one.</p>
     </section>
 
     <section id="market">
@@ -1041,6 +1066,165 @@
   };
   build();
   cw.invoke('settings:get').then(load);
+  cw.on('settings:changed', load); // e.g. after restoring a backup
+})();
+</script>
+<script>
+// ---------------------------------------------------------------- shortcuts
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY_LABELS = {
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Comma: ',', Period: '.', Slash: '/', Backslash: '\\',
+    Minus: '-', Equal: '=', Semicolon: ';', Quote: "'", Backquote: '`', BracketLeft: '[', BracketRight: ']',
+    Escape: 'Esc', Delete: 'Del', PageUp: 'Page Up', PageDown: 'Page Down',
+  };
+  const label = (part) => KEY_LABELS[part] || part.replace(/^Numpad(.+)/, 'Num $1');
+  const appOk = (c) => /^(Ctrl|Alt)\+/.test(c) || /(^|\+)F\d{1,2}$/.test(c);
+
+  let data = { player: [], app: [], ext: [], overrides: {} };
+  let extNames = {}; // extension id -> its name
+  let recording = null; // the action being recorded
+  const notes = {}; // actionId -> message shown under it once
+
+  const all = () => [...data.player, ...data.app, ...data.ext];
+  const keysOf = (def) => (Object.hasOwn(data.overrides, def.id) ? data.overrides[def.id] : def.keys);
+
+  function keyButton(def) {
+    const b = document.createElement('button');
+    b.className = 'sckey';
+    if (recording === def.id) {
+      b.classList.add('rec');
+      b.textContent = 'Press the new keys…';
+    } else if (!keysOf(def)) {
+      b.classList.add('off');
+      b.textContent = 'Off';
+    } else {
+      for (const part of keysOf(def).split('+')) {
+        const k = document.createElement('kbd');
+        k.textContent = label(part);
+        b.appendChild(k);
+      }
+    }
+    b.title = 'Click, then press the new keys';
+    b.onclick = (e) => {
+      e.stopPropagation();
+      startRecording(recording === def.id ? null : def.id);
+    };
+    return b;
+  }
+
+  function row(def) {
+    const r = document.createElement('div');
+    r.className = 'scrow';
+    const text = document.createElement('div');
+    text.className = 'grow';
+    text.textContent = def.title;
+    if (notes[def.id]) {
+      const n = document.createElement('span');
+      n.className = 'note';
+      n.textContent = notes[def.id];
+      text.appendChild(n);
+    }
+    const reset = document.createElement('button');
+    reset.className = 'screset';
+    reset.textContent = '↺';
+    reset.title = def.keys ? `Reset to ${def.keys.split('+').map(label).join(' + ')}` : 'Reset (off by default)';
+    reset.classList.toggle('on', Object.hasOwn(data.overrides, def.id));
+    reset.onclick = () => {
+      delete data.overrides[def.id];
+      takeFromOthers(def, def.keys);
+      save();
+    };
+    r.append(text, keyButton(def), reset);
+    return r;
+  }
+
+  function group(title, defs) {
+    if (!defs.length) return;
+    const h = document.createElement('div');
+    h.className = 'lh';
+    h.textContent = title;
+    const box = document.createElement('div');
+    box.className = 'scgroup';
+    defs.forEach((d) => box.appendChild(row(d)));
+    $('scList').append(h, box);
+  }
+
+  function render() {
+    $('scList').replaceChildren();
+    group('Player', data.player);
+    group('App', data.app);
+    // Extension shortcuts, one group per extension (only the ones turned on register any).
+    const byExt = new Map();
+    for (const d of data.ext) byExt.set(d.ext, [...(byExt.get(d.ext) || []), d]);
+    for (const [ext, defs] of byExt) group(extNames[ext] || ext, defs);
+    $('scResetAll').disabled = !Object.keys(data.overrides).length;
+  }
+
+  // Keys can only do one thing: whatever else used them loses them.
+  function takeFromOthers(def, combo) {
+    if (!combo) return;
+    for (const other of all()) {
+      if (other.id === def.id || keysOf(other) !== combo) continue;
+      data.overrides[other.id] = '';
+      notes[other.id] = `Turned off: “${def.title}” uses these keys now.`;
+    }
+  }
+
+  function setKeys(def, combo) {
+    if (combo === def.keys) delete data.overrides[def.id];
+    else data.overrides[def.id] = combo;
+    takeFromOthers(def, combo);
+    save();
+  }
+
+  async function save() {
+    await cw.invoke('settings:set', 'shortcuts', data.overrides);
+    render();
+  }
+
+  function startRecording(id) {
+    recording = id;
+    for (const k of Object.keys(notes)) delete notes[k];
+    cw.send('shortcuts:recording', !!id);
+    render();
+  }
+
+  // While recording, the main process sends every key press here instead of acting on it.
+  cw.on('shortcuts:key', (combo) => {
+    const def = all().find((d) => d.id === recording);
+    if (!def || !combo) return; // just a modifier so far
+    if (combo === 'Escape') return startRecording(null);
+    if (combo === 'Backspace' || combo === 'Delete') {
+      startRecording(null);
+      return setKeys(def, '');
+    }
+    if (def.id.startsWith('app.') && !appOk(combo)) {
+      notes[def.id] = 'App shortcuts need Ctrl, Alt or an F-key. Try again, or Esc to cancel.';
+      return render();
+    }
+    startRecording(null);
+    setKeys(def, combo);
+  });
+  // Clicking anywhere else, or leaving the window, cancels.
+  document.addEventListener('click', () => recording && startRecording(null));
+  window.addEventListener('blur', () => recording && startRecording(null));
+
+  $('scResetAll').onclick = () => {
+    data.overrides = {};
+    save();
+  };
+
+  async function load() {
+    data = await cw.invoke('shortcuts:list');
+    if (data.ext.some((d) => !extNames[d.ext])) {
+      const list = await cw.invoke('extensions:list').catch(() => []);
+      extNames = Object.fromEntries(list.map((x) => [x.id, x.name]));
+    }
+    if (!recording) render();
+  }
+  load();
+  cw.on('shortcuts:list', load); // an extension was turned on or off
   cw.on('settings:changed', load); // e.g. after restoring a backup
 })();
 </script>
