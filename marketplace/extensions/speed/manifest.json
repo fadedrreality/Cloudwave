@@ -1,8 +1,8 @@
 {
   "id": "speed",
   "name": "Speed & Pitch",
-  "version": "1.0.0",
-  "description": "Slowed, sped up or nightcore any track. Ctrl+Shift+↑/↓ changes speed, Ctrl+Shift+0 resets.",
+  "version": "1.1.0",
+  "description": "Slowed, sped up or nightcore any track. Ctrl+Shift+↑/↓ changes speed, Ctrl+Shift+0 resets (changeable in Settings → Shortcuts).",
   "author": "Cloudwave",
   "swatch": "linear-gradient(135deg,#1e1b4b 0%,#7c3aed 60%,#f472b6 100%)",
   "icon": "⏩",

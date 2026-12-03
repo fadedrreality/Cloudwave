@@ -141,6 +141,17 @@ curve. SoundCloud already plays through Web Audio, so `src/shell/eq.js` (install
 connection to the speakers and inserts preamp → 10 peaking filters → limiter. Off means
 bit-identical output (filters at 0 dB, limiter bypassed).
 
+## Shortcuts
+
+Settings → Shortcuts lists every shortcut: player (play/pause, next, previous, like, mute,
+volume, shuffle, repeat), app (Settings, reload, back/forward, DevTools) and the ones
+extensions register. Click one and press the new keys; Backspace turns it off, Esc cancels.
+Player and extension shortcuts are handled in `preload-sc.js` by a capture listener that runs
+before SoundCloud's own keyboard code, so SoundCloud's default keys (Space, L, M, Shift+arrows)
+only do what Cloudwave says, and none of them fire while you type in a text field. App
+shortcuts are handled in the main process (`before-input-event`). Definitions live in
+`src/shortcuts.js`; only changes from the defaults are stored (`shortcuts` in settings.json).
+
 ## Marketplace
 
 Settings → Marketplace has a **Themes** and an **Extensions** side, each with a Gallery and a
@@ -248,6 +259,14 @@ cloudwave.registerPage({
     return () => {};                // optional cleanup when the page closes
   },
 });
+
+// Keyboard shortcuts: listed in Settings → Shortcuts, where the user can change or disable them
+cloudwave.registerShortcut({
+  id: 'do-thing',                   // unique within your extension
+  title: 'Do the thing',
+  keys: 'Ctrl+Shift+D',             // default: Ctrl/Alt/Shift + a key (A–Z, 0–9, ArrowUp, Space, F5…), or '' for none
+  run() {},
+});                                 // returns an unregister function
 ```
 
 See `extensions/lyrics` and `extensions/stats` for full examples.

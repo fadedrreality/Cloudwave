@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const SEND = new Set([
   'win:minimize', 'win:maximize', 'win:close', 'nav', 'player:cmd', 'settings:open', 'open-external',
-  'auth:open', 'auth:browser', 'auth:help', 'page:open', 'update:install',
+  'auth:open', 'auth:browser', 'auth:help', 'page:open', 'update:install', 'shortcuts:recording',
 ]);
 const INVOKE = new Set([
   'auth:setToken', 'auth:signOut', 'pages:get',
@@ -14,9 +14,9 @@ const INVOKE = new Set([
   'market:extGallery', 'market:extCommunity', 'market:extInstall', 'market:extUninstall',
   'account:get', 'account:signIn', 'account:cancel', 'account:reopen', 'account:signOut', 'account:backup',
   'account:restore', 'account:autoBackup', 'account:publish', 'account:myExtensions', 'account:unpublish',
-  'account:report', 'account:queue', 'account:decide', 'account:viewExt',
+  'account:report', 'account:queue', 'account:decide', 'account:viewExt', 'shortcuts:list',
 ]);
-const EVENTS = new Set(['np', 'win:state', 'rpc:status', 'theme:changed', 'pages', 'update:state', 'account:state', 'settings:changed']);
+const EVENTS = new Set(['np', 'win:state', 'rpc:status', 'theme:changed', 'pages', 'update:state', 'account:state', 'settings:changed', 'shortcuts:list', 'shortcuts:key']);
 
 contextBridge.exposeInMainWorld('cw', {
   send: (ch, ...args) => SEND.has(ch) && ipcRenderer.send(ch, ...args),

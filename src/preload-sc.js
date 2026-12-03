@@ -258,6 +258,115 @@ function toast(message, ms = 2600) {
   }, ms);
 }
 
+// ---------------------------------------------------------------- keyboard shortcuts
+// Settings → Shortcuts. Player shortcuts and the ones extensions register run here, in a capture
+// listener on window. It runs before SoundCloud's own keyboard handling, so a key Cloudwave uses
+// never also triggers SoundCloud's version. (Key naming matches src/shortcuts.js.)
+
+function keyName(code, key) {
+  if (['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(key)) return '';
+  code = String(code || '');
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  return /^[A-Za-z0-9]{1,24}$/.test(code) ? code : '';
+}
+function comboOf(e) {
+  const name = keyName(e.code, e.key);
+  if (!name) return '';
+  return [(e.ctrlKey || e.metaKey) && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', name].filter(Boolean).join('+');
+}
+const COMBO = /^(?:(?:Ctrl|Alt|Shift)\+){0,3}[A-Za-z0-9]{1,24}$/;
+
+let shortcutCfg = { player: [], overrides: {} };
+try {
+  shortcutCfg = ipcRenderer.sendSync('shortcuts:get') || shortcutCfg;
+} catch {}
+ipcRenderer.on('shortcuts:changed', (_e, overrides) => (shortcutCfg.overrides = overrides || {}));
+const keysOf = (def) => (Object.hasOwn(shortcutCfg.overrides, def.id) ? shortcutCfg.overrides[def.id] : def.keys);
+
+// SoundCloud's own keys for these actions. Cloudwave handles them itself, so once one is moved
+// to other keys or turned off, the old key stops doing anything.
+const SC_KEYS = new Set(['Space', 'Shift+ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowDown', 'L', 'M']);
+
+// In Cloudwave's layouts the shell owns the volume (1% steps); in Classic it's SoundCloud's.
+function volumeStep(up) {
+  if (layout !== 'classic' && listeners.get('shortcut')?.size) emit('shortcut', up ? 'volUp' : 'volDown');
+  else volumeKey(up);
+}
+const PLAYER_RUN = {
+  'player.toggle': () => player.toggle(),
+  'player.next': () => player.next(),
+  'player.prev': () => player.prev(),
+  'player.like': () => player.like(),
+  'player.mute': () => player.mute(),
+  'player.shuffle': () => player.shuffle(),
+  'player.repeat': () => player.repeat(),
+  'player.volUp': () => volumeStep(true),
+  'player.volDown': () => volumeStep(false),
+};
+
+const extShortcuts = new Map(); // "extId/id" -> { id, title, keys, ext, run }
+function publishShortcuts() {
+  ipcRenderer.send('shortcuts:ext', [...extShortcuts.values()].map(({ id, title, keys, ext }) => ({ id, title, keys, ext })));
+}
+function registerShortcut(extId, def) {
+  if (!def || typeof def.run !== 'function') throw new Error('registerShortcut needs { id, title, keys, run() }');
+  const id = `${extId}/${String(def.id || 'main').replace(/[^a-z0-9._-]/gi, '').slice(0, 40)}`;
+  const keys = COMBO.test(String(def.keys || '')) ? String(def.keys) : '';
+  extShortcuts.set(id, { id, title: String(def.title || id).slice(0, 60), keys, ext: extId, run: def.run });
+  publishShortcuts();
+  return () => {
+    extShortcuts.delete(id);
+    publishShortcuts();
+  };
+}
+
+function runShortcut(id) {
+  try {
+    if (PLAYER_RUN[id]) PLAYER_RUN[id]();
+    else extShortcuts.get(id)?.run();
+  } catch (e) {
+    console.error(`[cloudwave] shortcut ${id} failed:`, e);
+  }
+  setTimeout(poll, 150);
+}
+ipcRenderer.on('shortcuts:run', (_e, id) => runShortcut(String(id)));
+
+const isEditable = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ''));
+function shortcutFor(e) {
+  if (!e.isTrusted) return null; // e.g. the volume steps below, sent to SoundCloud on purpose
+  // While typing, plain keys (and Shift+arrows, which select text) belong to the text field.
+  if (isEditable(e.composedPath()[0]) && !(e.ctrlKey || e.altKey || e.metaKey)) return null;
+  const combo = comboOf(e);
+  if (!combo) return null;
+  const def = shortcutCfg.player.find((d) => keysOf(d) === combo) || [...extShortcuts.values()].find((d) => keysOf(d) === combo);
+  return def || (SC_KEYS.has(combo) ? { id: '' } : null);
+}
+window.addEventListener(
+  'keydown',
+  (e) => {
+    const def = shortcutFor(e);
+    if (!def) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    // Holding a key repeats it; only the volume should follow that.
+    if (def.id && (!e.repeat || /^player\.vol/.test(def.id))) runShortcut(def.id);
+  },
+  true
+);
+for (const type of ['keypress', 'keyup']) {
+  window.addEventListener(
+    type,
+    (e) => {
+      if (shortcutFor(e)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true
+  );
+}
+
 // ---------------------------------------------------------------- extension pages
 // Like Spicetify's custom apps: an extension registers a page, it gets a button in the
 // title bar, and opening it covers SoundCloud's content area (between header and player).
@@ -404,6 +513,7 @@ function forExtension(rawId) {
     },
     toast,
     registerPage: (def) => registerPage(id, def),
+    registerShortcut: (def) => registerShortcut(id, def),
     provide(name, impl) {
       if (!/^[a-z0-9-]{1,32}$/.test(String(name)) || !impl || typeof impl !== 'object') return;
       services.set(String(name), impl);
@@ -482,7 +592,7 @@ contextBridge.exposeInMainWorld('cloudwaveShell', {
   state: () => readState(),
   user: () => readUser(),
   window: () => winState,
-  on: (ev, fn) => (['state', 'track', 'pages', 'layout', 'win', 'services', 'update'].includes(ev) ? on(ev, fn) : () => {}),
+  on: (ev, fn) => (['state', 'track', 'pages', 'layout', 'win', 'services', 'update', 'shortcut'].includes(ev) ? on(ev, fn) : () => {}),
   update: () => updateState,
   installUpdate: () => ipcRenderer.send('update:install'),
   service: (name) => services.get(String(name)) || null,

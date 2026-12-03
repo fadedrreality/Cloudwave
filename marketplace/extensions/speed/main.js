@@ -48,14 +48,21 @@ applyAll();
 // The player is paused before it's ever played, so make sure a reload keeps the rate too.
 setInterval(applyAll, 2000);
 
-window.addEventListener('keydown', (e) => {
-  if (!e.ctrlKey || !e.shiftKey) return;
-  if (e.key === 'ArrowUp') set(rate + 0.05);
-  else if (e.key === 'ArrowDown') set(rate - 0.05);
-  else if (e.key === '0' || e.key === ')') set(1, true);
-  else return;
-  e.preventDefault();
-});
+// Shortcuts (changeable in Settings → Shortcuts on Cloudwave 0.2.2+).
+if (cloudwave.registerShortcut) {
+  cloudwave.registerShortcut({ id: 'faster', title: 'Speed up', keys: 'Ctrl+Shift+ArrowUp', run: () => set(rate + 0.05) });
+  cloudwave.registerShortcut({ id: 'slower', title: 'Slow down', keys: 'Ctrl+Shift+ArrowDown', run: () => set(rate - 0.05) });
+  cloudwave.registerShortcut({ id: 'reset', title: 'Reset speed', keys: 'Ctrl+Shift+0', run: () => set(1, true) });
+} else {
+  window.addEventListener('keydown', (e) => {
+    if (!e.ctrlKey || !e.shiftKey) return;
+    if (e.key === 'ArrowUp') set(rate + 0.05);
+    else if (e.key === 'ArrowDown') set(rate - 0.05);
+    else if (e.key === '0' || e.key === ')') set(1, true);
+    else return;
+    e.preventDefault();
+  });
+}
 
 let render = null;
 cloudwave.addStyle(`
@@ -74,7 +81,7 @@ cloudwave.registerPage({
   icon: 'M13 6v12l8.5-6zM4 18l8.5-6L4 6z',
   render(root) {
     root.innerHTML = `<div class="cw-sp"><h1>Speed & Pitch</h1>
-      <p>Ctrl+Shift+↑ / ↓ to nudge the speed, Ctrl+Shift+0 to reset.</p>
+      <p>Ctrl+Shift+↑ / ↓ to nudge the speed, Ctrl+Shift+0 to reset (change them in Settings → Shortcuts).</p>
       <div class="big"></div><input type="range" min="0.5" max="2" step="0.05">
       <div class="pre"></div>
       <label><input type="checkbox"> Keep the original pitch</label></div>`;

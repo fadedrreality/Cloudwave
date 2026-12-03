@@ -14,10 +14,12 @@ function set(minutes) {
   cloudwave.toast(`Sleep timer: pausing in ${minutes} min`);
 }
 
-window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 's') {
-    e.preventDefault();
+cloudwave.registerShortcut({
+  id: 'cycle',
+  title: 'Cycle the timer: 15 / 30 / 60 min / off',
+  keys: 'Ctrl+Shift+S',
+  run() {
     idx = (idx + 1) % STEPS.length;
     set(STEPS[idx]);
-  }
+  },
 });

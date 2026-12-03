@@ -1,7 +1,7 @@
 {
   "id": "sleep-timer",
   "name": "Sleep Timer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Press Ctrl+Shift+S to cycle a pause timer: 15 → 30 → 60 min → off.",
   "author": "Cloudwave",
   "main": "main.js"

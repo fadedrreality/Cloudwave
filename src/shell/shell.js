@@ -320,6 +320,10 @@ volRange.addEventListener(
   },
   { passive: false }
 );
+// Volume shortcuts (Settings → Shortcuts): 5% a press.
+api.on('shortcut', (action) => {
+  if (action === 'volUp' || action === 'volDown') setFineVolume((Number(volRange.value) + (action === 'volUp' ? 5 : -5)) / 100);
+});
 const queueBtn = btn('', 'queue', 'Next up', () => api.cmd('queue'));
 const fullBtn = btn('', 'expand', 'Now playing', () => openFull(true));
 

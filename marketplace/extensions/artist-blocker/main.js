@@ -28,12 +28,16 @@ cloudwave.on('track', (t) => {
   setTimeout(() => cloudwave.player.next(), 300);
 });
 
-window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'b') {
-    e.preventDefault();
-    blockCurrent();
-  }
-});
+if (cloudwave.registerShortcut) {
+  cloudwave.registerShortcut({ id: 'block', title: 'Block the current artist', keys: 'Ctrl+Shift+B', run: blockCurrent });
+} else {
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      blockCurrent();
+    }
+  });
+}
 
 cloudwave.addStyle(`
   .cw-ab { max-width:640px; } .cw-ab h1 { font-size:28px; margin:0 0 4px; }
