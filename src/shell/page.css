@@ -134,7 +134,8 @@ html.cw-shell .l-sidebar-right .sidebarModule {
 
 /* Thin scrollbars */
 html.cw-shell ::-webkit-scrollbar { width: 10px; height: 10px; }
-html.cw-shell ::-webkit-scrollbar-track { background: transparent; }
+html.cw-shell ::-webkit-scrollbar-track,
+html.cw-shell ::-webkit-scrollbar-corner { background: transparent; }
 html.cw-shell ::-webkit-scrollbar-thumb {
   background: var(--cw-border, #2c2c36);
   border-radius: 999px;

@@ -12,6 +12,7 @@ const DEFAULTS = {
   window: { width: 1280, height: 820, maximized: false },
   cloud: { autoBackup: false, gistId: '', lastBackup: 0 }, // Cloudwave account backup
   eq: { enabled: false, preset: 'flat', preamp: 0, bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, // equalizer, dB
+  updates: { auto: true }, // download and install updates by themselves
   shortcuts: {}, // { [actionId]: 'Ctrl+Shift+B' | '' (off) }, only the ones changed from the defaults
 };
 

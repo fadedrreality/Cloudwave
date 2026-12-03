@@ -2,7 +2,7 @@
 // Window layout: a frameless BaseWindow holding two views —
 //   bar: our own title bar (local HTML, themeable, player controls)
 //   sc:  soundcloud.com, with a preload that exposes the extension API
-const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme, dialog } = require('electron');
 const path = require('path');
 const store = require('./store');
 const content = require('./content');
@@ -47,7 +47,9 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function start() {
-  // Installed app: splash + update check first (an update restarts the app from here).
+  // Installed app: splash + update check first (an update restarts the app from here), unless
+  // automatic updates are off.
+  updater.setAuto(store.get('updates')?.auto !== false);
   const splash = await updater.runLaunchCheck();
   await waitForWidevine();
   store.load();
@@ -666,6 +668,19 @@ const extId = (id) => {
   if (!/^[a-z0-9-]{2,40}$/.test(s)) throw new Error('Invalid extension id');
   return s;
 };
+// "Wrong lyrics?" in the full-screen player: tell Cloudwave's server (no account needed).
+ipcMain.on('lyrics:report', (e, r) => {
+  if (!sc || e.sender !== sc.webContents || !r || typeof r !== 'object') return;
+  const data = {
+    url: String(r.url || '').slice(0, 300),
+    title: String(r.title || '').slice(0, 200),
+    artist: String(r.artist || '').slice(0, 120),
+    duration: Number(r.duration) || 0,
+    lrclibId: Number.isInteger(r.lrclibId) ? r.lrclibId : null,
+  };
+  cloud.api('POST', '/lyrics/report', data, { anonymous: true }).catch((err) => DEV && console.log('[lyrics report]', err.message));
+});
+
 ipcMain.handle('account:get', () => {
   cloud.refresh();
   return cloud.state();
@@ -795,6 +810,37 @@ ipcMain.handle('market:uninstall', async (_e, themeId) => {
 ipcMain.handle('rpc:info', () => ({ hasDefaultId: rpc.hasDefaultId() }));
 
 ipcMain.on('settings:open', openSettings);
+
+// ---- Settings → General
+const installDir = () => path.dirname(process.execPath);
+ipcMain.handle('app:info', () => ({
+  version: app.getVersion(),
+  installed: updater.enabled(), // the installed app (not a dev run)
+  installDir: app.isPackaged ? installDir() : '',
+  openAtLogin: app.isPackaged ? app.getLoginItemSettings().openAtLogin : false,
+  autoUpdates: store.get('updates')?.auto !== false,
+  update: updater.state(),
+}));
+ipcMain.on('app:checkUpdates', () => updater.check());
+ipcMain.on('app:showInstall', () => app.isPackaged && shell.openPath(installDir()));
+ipcMain.on('app:showData', () => shell.openPath(app.getPath('userData')));
+ipcMain.handle('app:uninstall', async () => {
+  const exe = path.join(installDir(), `Uninstall ${app.getName()}.exe`);
+  if (!app.isPackaged || !fs.existsSync(exe)) return { ok: false, error: 'Only the installed app can uninstall itself.' };
+  const { response } = await dialog.showMessageBox(settingsWin || win, {
+    type: 'warning',
+    buttons: ['Uninstall', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    title: 'Uninstall Cloudwave',
+    message: 'Uninstall Cloudwave?',
+    detail: 'Cloudwave will close and its uninstaller will start. Your themes, extensions and settings stay in your user folder unless the uninstaller removes them.',
+  });
+  if (response !== 0) return { ok: false };
+  require('child_process').spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
+  setTimeout(() => app.quit(), 300);
+  return { ok: true };
+});
 ipcMain.handle('np:get', () => nowPlaying);
 ipcMain.handle('settings:get', () => store.get());
 ipcMain.handle('theme:css', () => currentThemeCss());
@@ -842,6 +888,12 @@ ipcMain.handle('settings:set', async (_e, key, value) => {
   } else if (key === 'shortcuts' && value && typeof value === 'object') {
     store.set('shortcuts', shortcuts.clean(value));
     sc?.webContents.send('shortcuts:changed', store.get('shortcuts'));
+  } else if (key === 'updates.auto' && typeof value === 'boolean') {
+    store.set('updates.auto', value);
+    updater.setAuto(value);
+    if (value) updater.check(); // turned back on: catch up now
+  } else if (key === 'openAtLogin' && typeof value === 'boolean') {
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: value });
   } else if (key === 'rpc.clientId' && typeof value === 'string') {
     store.set(key, value.trim());
     rpc.configure(store.get('rpc'));

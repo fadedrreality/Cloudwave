@@ -618,6 +618,7 @@ contextBridge.exposeInMainWorld('cloudwaveShell', {
   update: () => updateState,
   installUpdate: () => ipcRenderer.send('update:install'),
   service: (name) => services.get(String(name)) || null,
+  reportLyrics: (r) => ipcRenderer.send('lyrics:report', r && typeof r === 'object' ? { ...r } : null),
   reportVolume(level) {
     fineLevel = Math.max(0, Math.min(1, Number(level) || 0));
     checkVolume();

@@ -2,7 +2,10 @@
 //  1. On launch a small splash checks for an update. If there is one it downloads it (with
 //     progress) and restarts straight into the new version. No prompts.
 //  2. While the app runs it checks again every 30 minutes. A downloaded update is installed the
-//     next time Cloudwave closes, or right away from the "Update ready" button in the top bar.
+//     next time Cloudwave closes, or right away from the "Update" button in the top bar.
+// With automatic updates turned off (Settings → General), nothing is downloaded by itself:
+// checks still run, and an available update shows as "Update" in the top bar and in Settings,
+// downloading and installing only when clicked.
 // Updates come from GitHub Releases (see "publish" in package.json). Only the installed app
 // updates itself; `npm start` / `npm run dev` skip all of this.
 const { app, BrowserWindow, ipcMain } = require('electron');
@@ -14,7 +17,9 @@ const CHECK_EVERY_MS = 30 * 60 * 1000;
 const LAUNCH_CHECK_TIMEOUT_MS = 6000; // offline or GitHub slow: don't hold the app hostage
 
 let autoUpdater = null;
-let state = { status: 'idle', version: null, percent: 0 };
+let state = { status: 'idle', version: null, percent: 0, checked: 0 }; // status: idle | checking | available | downloading | ready
+let auto = true; // download and install updates by themselves
+let installWhenReady = false; // clicked "Update" before it finished downloading
 
 function setState(next) {
   state = { ...state, ...next };
@@ -24,17 +29,24 @@ function setState(next) {
 function load() {
   if (autoUpdater) return autoUpdater;
   ({ autoUpdater } = require('electron-updater'));
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoDownload = auto;
+  autoUpdater.autoInstallOnAppQuit = auto;
   autoUpdater.logger = null;
   autoUpdater.on('checking-for-update', () => setState({ status: 'checking' }));
-  autoUpdater.on('update-available', (info) => setState({ status: 'downloading', version: info.version, percent: 0 }));
-  autoUpdater.on('update-not-available', () => setState({ status: 'idle' }));
+  autoUpdater.on('update-available', (info) =>
+    setState({ status: autoUpdater.autoDownload ? 'downloading' : 'available', version: info.version, percent: 0, checked: Date.now() })
+  );
+  autoUpdater.on('update-not-available', () => setState({ status: 'idle', checked: Date.now() }));
   autoUpdater.on('download-progress', (p) => setState({ status: 'downloading', percent: Math.round(p.percent || 0) }));
-  autoUpdater.on('update-downloaded', (info) => setState({ status: 'ready', version: info.version, percent: 100 }));
+  autoUpdater.on('update-cancelled', () => setState({ status: 'available', manual: false }));
+  autoUpdater.on('update-downloaded', (info) => {
+    setState({ status: 'ready', version: info.version, percent: 100, manual: false });
+    if (installWhenReady) autoUpdater.quitAndInstall(true, true);
+  });
   autoUpdater.on('error', (e) => {
     console.warn('[update]', e?.message || e);
-    setState({ status: state.status === 'ready' ? 'ready' : 'idle' });
+    installWhenReady = false;
+    setState({ status: state.status === 'ready' ? 'ready' : state.version && !auto ? 'available' : 'idle', error: String(e?.message || e).slice(0, 200) });
   });
   return autoUpdater;
 }
@@ -65,7 +77,7 @@ function createSplash() {
 // Resolves when the app should continue starting. If an update got installed, the app is
 // restarting instead and this never resolves.
 function runLaunchCheck() {
-  if (!enabled()) return Promise.resolve();
+  if (!enabled() || !auto) return Promise.resolve();
   const updater = load();
   const splash = createSplash();
   const send = (msg) => !splash.isDestroyed() && splash.webContents.send('splash', msg);
@@ -109,14 +121,45 @@ function startBackgroundChecks() {
   }, CHECK_EVERY_MS);
 }
 
+// The "Update" button (top bar, Settings): install a downloaded update now, or download one
+// (automatic updates off) and install it as soon as it's in.
+function install() {
+  if (!enabled()) return;
+  const updater = load();
+  if (state.status === 'ready') return updater.quitAndInstall(true, true);
+  if (state.status === 'available' || state.status === 'idle') {
+    installWhenReady = true;
+    setState({ status: 'downloading', percent: 0, error: null, manual: true });
+    const go = state.version ? updater.downloadUpdate() : updater.checkForUpdates().then(() => updater.downloadUpdate());
+    go.catch(() => {});
+  }
+}
+
+// "Check for updates" in Settings.
+function check() {
+  if (!enabled() || state.status === 'downloading' || state.status === 'ready') return;
+  setState({ error: null });
+  load().checkForUpdates().catch(() => {});
+}
+
+function setAuto(on) {
+  auto = !!on;
+  if (autoUpdater) {
+    autoUpdater.autoDownload = auto;
+    autoUpdater.autoInstallOnAppQuit = auto;
+  }
+}
+
 ipcMain.handle('update:state', () => state);
-ipcMain.on('update:install', () => {
-  if (state.status === 'ready' && autoUpdater) autoUpdater.quitAndInstall(true, true);
-});
+ipcMain.on('update:install', install);
 
 module.exports = {
   runLaunchCheck,
   startBackgroundChecks,
+  install,
+  check,
+  setAuto,
+  enabled,
   on: (ev, fn) => events.on(ev, fn),
   state: () => state,
 };

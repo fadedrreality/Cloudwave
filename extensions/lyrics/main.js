@@ -1,5 +1,8 @@
 // Lyrics page: looks the current track up on lrclib.net and highlights the current line.
 const cache = new Map(); // track url -> { synced: [{t, text}] | null, plain: string | null }
+// Matches someone marked as wrong ("Wrong lyrics?" in the full-screen player): track url ->
+// [lrclib ids]. Those are skipped from then on, so the next best match shows instead.
+const wrong = () => cloudwave.storage.get('wrong', {});
 
 cloudwave.addStyle(`
   .cw-lyr-head { display:flex; gap:18px; align-items:center; margin-bottom:28px; }
@@ -72,8 +75,10 @@ async function lookup(track) {
     if (r.syncedLyrics) s += 0.5;
     return s;
   };
-  // Best result that's at least plausibly the same song.
+  // Best result that's at least plausibly the same song (and not one marked wrong).
+  const skip = new Set(wrong()[track.url] || []);
   const pick = (list, minScore) => {
+    if (Array.isArray(list)) list = list.filter((r) => !skip.has(r.id));
     if (!Array.isArray(list) || !list.length) return null;
     const best = list.map((r) => [score(r), r]).sort((x, y) => y[0] - x[0])[0];
     return best[0] >= minScore ? best[1] : null;
@@ -101,14 +106,30 @@ async function lookup(track) {
   // wrong timing, so show those lyrics unsynced.
   const sameCut = respeed || !hit || !hit.duration || !track.duration || Math.abs(hit.duration - track.duration) <= 15;
   const result = hit
-    ? { synced: hit.syncedLyrics && sameCut ? parseLrc(hit.syncedLyrics) : null, plain: hit.plainLyrics || null, instrumental: !!hit.instrumental, speed }
+    ? { id: hit.id, synced: hit.syncedLyrics && sameCut ? parseLrc(hit.syncedLyrics) : null, plain: hit.plainLyrics || null, instrumental: !!hit.instrumental, speed }
     : { synced: null, plain: null, speed };
   cache.set(track.url, result);
   return result;
 }
 
 // Let the full-screen player show lyrics too (it has its own NetEase-style view).
-cloudwave.provide?.('lyrics', { lookup: (track) => lookup(track) });
+// reportWrong: the lyrics shown for this track are for another song. Skip that match from now on
+// and look again; returns { id: the wrong lrclib id, result: the new lookup }.
+async function reportWrong(track) {
+  const prev = cache.get(track.url) || (await lookup(track));
+  const all = wrong();
+  if (prev?.id) {
+    all[track.url] = [...new Set([...(all[track.url] || []), prev.id])].slice(-20);
+    // Keep the list from growing forever: only the most recent 500 tracks.
+    const keys = Object.keys(all);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 500))) delete all[k];
+    cloudwave.storage.set('wrong', all);
+  }
+  cache.delete(track.url);
+  return { id: prev?.id || null, result: await lookup(track) };
+}
+
+cloudwave.provide?.('lyrics', { lookup: (track) => lookup(track), reportWrong: (track) => reportWrong(track) });
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
