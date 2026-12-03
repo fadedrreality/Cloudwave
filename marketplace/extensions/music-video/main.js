@@ -1,13 +1,30 @@
 // Music Video: watch the official video of the song you're playing.
 //
 // The Video page looks the song up through Cloudwave's server (which searches YouTube once per
-// song and remembers the answer for everyone) and plays it in YouTube's own player, with its own
-// sound. While the video plays, SoundCloud pauses; it picks up again when the video ends or you
-// leave the page. Starting SoundCloud again pauses the video.
+// song and remembers the answer for everyone) and plays it in YouTube's own player. While the video
+// plays, SoundCloud pauses; it picks up again when the video ends or you leave the page. Starting
+// SoundCloud again pauses the video.
+//
+// YouTube's player has its own sound, so its volume follows Cloudwave's: the player starts muted
+// and only unmutes once it's been turned down to match, and moving Cloudwave's volume (slider,
+// wheel, shortcuts, mute) changes the video's too.
 const API = 'https://cloudwave-api.cloudwave-app.workers.dev';
 const YT = 'https://www.youtube-nocookie.com';
 
 const found = new Map(); // track url -> { id, title, channel } | null
+
+// How loud Cloudwave is right now, as a YouTube volume (0–100, linear like an <audio> element);
+// 0 means muted.
+function volume() {
+  let v = cloudwave.player.getVolume?.();
+  if (!v) {
+    // Older Cloudwave: only the 1% slider's position is known.
+    const level = parseFloat(localStorage.getItem('cw-volume'));
+    v = { gain: level >= 0 && level <= 1 ? level ** 3 : 0.1 };
+  }
+  const pct = Math.max(0, Math.min(1, v.gain)) * 100;
+  return pct < 0.5 ? 0 : Math.max(1, Math.round(pct)); // YouTube takes whole numbers, 1 at the least
+}
 
 async function lookup(track) {
   const key = track.url || `${track.artist}|${track.title}`;
@@ -24,7 +41,9 @@ cloudwave.addStyle(`
   .cw-mv h1 { font-size: 28px; margin: 0 0 2px; }
   .cw-mv .sub { color: var(--font-secondary-color, #999); margin: 0 0 18px; }
   .cw-mv .frame { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000;
-    box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+    box-shadow: 0 18px 50px rgba(0,0,0,.45); margin: 0 auto;
+    /* as big as fits on screen, title and caption included */
+    width: min(100%, calc((100vh - var(--cw-top, 0px) - var(--cw-bottom, 0px) - 190px) * 16 / 9)); }
   .cw-mv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .cw-mv .msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
     color: rgba(255,255,255,.75); font-size: 15px; line-height: 1.6; }
@@ -58,6 +77,20 @@ cloudwave.registerPage({
       vt.textContent = '';
     };
     const post = (data) => iframe?.contentWindow?.postMessage(JSON.stringify(data), YT);
+    const command = (func, ...args) => post({ event: 'command', func, args });
+    let ready = false; // YouTube's player can take commands
+    let wantPlay = false;
+    let sentVolume = -1;
+    // Match Cloudwave's volume.
+    function syncVolume() {
+      if (!ready) return;
+      const v = volume();
+      if (v === sentVolume) return;
+      sentVolume = v;
+      if (!v) return command('mute');
+      command('setVolume', v);
+      command('unMute');
+    }
     const resumeSoundCloud = () => {
       if (pausedSoundCloud) cloudwave.player.play();
       pausedSoundCloud = false;
@@ -82,9 +115,13 @@ cloudwave.registerPage({
       if (!v) return say('No official music video found for this song.');
       msg.hidden = true;
       iframe = document.createElement('iframe');
+      ready = false;
+      sentVolume = -1;
+      wantPlay = autoplay;
       iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
       iframe.allowFullscreen = true;
-      const q = new URLSearchParams({ enablejsapi: '1', rel: '0', playsinline: '1', autoplay: autoplay ? '1' : '0', origin: location.origin });
+      // Muted until it's been set to Cloudwave's volume (see onReady below): no blast of sound first.
+      const q = new URLSearchParams({ enablejsapi: '1', rel: '0', playsinline: '1', mute: '1', autoplay: '0', origin: location.origin });
       iframe.src = `${YT}/embed/${encodeURIComponent(v.id)}?${q}`;
       iframe.onload = () => post({ event: 'listening', id: 1, channel: 'widget' });
       frame.appendChild(iframe);
@@ -101,6 +138,13 @@ cloudwave.registerPage({
       try {
         d = JSON.parse(e.data);
       } catch {
+        return;
+      }
+      // onReady, or the first status report if that was missed: the player takes commands now.
+      if (!ready && (d.event === 'onReady' || d.event === 'initialDelivery' || d.event === 'infoDelivery')) {
+        ready = true;
+        syncVolume();
+        if (wantPlay) command('playVideo');
         return;
       }
       const s = d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' ? d.info?.playerState : undefined;
@@ -127,8 +171,11 @@ cloudwave.registerPage({
     });
     // New song: show its video, without starting it.
     const offTrack = cloudwave.on('track', () => show(false));
+    // Cloudwave's volume moved: so does the video's.
+    const offVolume = cloudwave.on('volume', syncVolume);
+    const volTimer = cloudwave.player.getVolume ? 0 : setInterval(syncVolume, 500);
 
-    note.textContent = 'SoundCloud pauses while the video plays.';
+    note.textContent = 'Uses Cloudwave’s volume. SoundCloud pauses while the video plays.';
     show(true);
 
     return () => {
@@ -136,6 +183,8 @@ cloudwave.registerPage({
       window.removeEventListener('message', onMessage);
       offPlay();
       offTrack();
+      offVolume();
+      clearInterval(volTimer);
       iframe?.remove();
       resumeSoundCloud();
     };

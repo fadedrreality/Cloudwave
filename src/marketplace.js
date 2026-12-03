@@ -217,6 +217,33 @@ function writeExtension(id, files, source) {
   fs.writeFileSync(path.join(folder, SOURCE_FILE), JSON.stringify({ ...source, installedAt: Date.now() }, null, 2));
 }
 
+// Gallery extensions ship with the app, and installing one copies it into your extensions folder.
+// After an app update, bring those copies up to date when the app carries a newer version.
+const newer = (a, b) => {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+};
+function updateGalleryExtensions() {
+  const updated = [];
+  for (const [id, x] of Object.entries(installedExtensions())) {
+    if (x.source?.source !== 'gallery') continue;
+    const entry = extGallery().find((e) => e.id === id);
+    if (!entry || !newer(entry.version, x.manifest.version || '1.0.0')) continue;
+    try {
+      const src = path.join(EXT_GALLERY_DIR, id);
+      const files = {};
+      for (const f of fs.readdirSync(src)) files[f] = fs.readFileSync(path.join(src, f));
+      writeExtension(id, files, { source: 'gallery', id });
+      updated.push(`${id} ${entry.version}`);
+    } catch (e) {
+      console.error(`[marketplace] couldn't update ${id}:`, e);
+    }
+  }
+  return updated;
+}
+
 async function installExtension(item) {
   if (item.source === 'gallery') {
     const entry = extGallery().find((x) => x.id === item.id);
@@ -286,6 +313,7 @@ function extensionFiles(id) {
 }
 
 module.exports = {
+  updateGalleryExtensions,
   gallery,
   community,
   install,

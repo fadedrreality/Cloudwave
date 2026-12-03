@@ -52,6 +52,8 @@ async function start() {
   await waitForWidevine();
   store.load();
   content.ensureDirs();
+  const updatedExt = marketplace.updateGalleryExtensions();
+  if (DEV && updatedExt.length) console.log('[marketplace] updated', updatedExt.join(', '));
   rpc.on('status', (s) => {
     if (DEV) console.log(`[discord] ${s}`);
     broadcastUi('rpc:status', s);
