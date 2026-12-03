@@ -13,7 +13,7 @@ try {
   console.error('[cloudwave] equalizer failed to start', e);
 }
 
-const VERSION = '0.2.2';
+const VERSION = '0.2.3';
 const $ = (sel) => document.querySelector(sel);
 
 // SoundCloud's player bar selectors. If SoundCloud changes its markup, fix them here.
@@ -149,6 +149,7 @@ function poll() {
   if (trackKey(s) !== trackKey(last)) emit('track', s);
   if (s && last && s.playing !== last.playing) emit(s.playing ? 'play' : 'pause', s);
   emit('state', s);
+  checkVolume();
   ipcRenderer.send('np:update', s);
   last = s;
   lastJson = json;
@@ -229,6 +230,27 @@ ipcRenderer.on('player:cmd', (_e, cmd) => {
   else player[cmd]?.();
   setTimeout(poll, 150);
 });
+
+// What you actually hear, for extensions that play sound of their own (Music Video's YouTube
+// player). level is the slider position (0..1); gain the loudness factor it stands for. Both
+// SoundCloud's slider and Cloudwave's 1% slider follow a level³ loudness curve.
+let fineLevel = 1; // Cloudwave's own slider (layouts); 1 in Classic
+function getVolume() {
+  const s = readState();
+  const muted = !!s?.muted;
+  const level = muted ? 0 : (s ? s.volume : 1) * fineLevel;
+  return { level, gain: level ** 3, muted };
+}
+let lastVolume = '';
+function checkVolume() {
+  const v = getVolume();
+  const json = JSON.stringify(v);
+  if (json !== lastVolume) {
+    lastVolume = json;
+    emit('volume', v);
+  }
+}
+player.getVolume = getVolume;
 
 // ---------------------------------------------------------------- toasts
 
@@ -596,6 +618,10 @@ contextBridge.exposeInMainWorld('cloudwaveShell', {
   update: () => updateState,
   installUpdate: () => ipcRenderer.send('update:install'),
   service: (name) => services.get(String(name)) || null,
+  reportVolume(level) {
+    fineLevel = Math.max(0, Math.min(1, Number(level) || 0));
+    checkVolume();
+  },
   cmd(name, arg) {
     if (name === 'seek') seek(arg);
     else if (name === 'volume') setVolume(arg);

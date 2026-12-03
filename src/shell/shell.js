@@ -261,12 +261,16 @@ const fineVol = (() => {
     }
   };
   let saveTimer = 0;
+  // Extensions (e.g. Music Video, whose YouTube player has its own sound) follow this volume.
+  const report = () => api.reportVolume?.(active ? level : 1);
+  report();
   return {
     get: () => level,
     set(v) {
       level = Math.max(0, Math.min(1, v));
       gain = level ** 3;
       applyAll();
+      report();
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
         try {
@@ -277,6 +281,7 @@ const fineVol = (() => {
     setActive(on) {
       active = !!on;
       applyAll();
+      report();
     },
   };
 })();

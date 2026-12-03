@@ -52,6 +52,8 @@ async function start() {
   await waitForWidevine();
   store.load();
   content.ensureDirs();
+  const updatedExt = marketplace.updateGalleryExtensions();
+  if (DEV && updatedExt.length) console.log('[marketplace] updated', updatedExt.join(', '));
   rpc.on('status', (s) => {
     if (DEV) console.log(`[discord] ${s}`);
     broadcastUi('rpc:status', s);
@@ -221,7 +223,8 @@ async function injectShell() {
   const code =
     `(function(css){
 ${readShell('shell.js')}
-})(${JSON.stringify(readShell('shell.css'))});
+${readShell('views.js')}
+})(${JSON.stringify(readShell('shell.css') + readShell('views.css'))});
 ` +
     '//# sourceURL=cloudwave-shell://shell.js';
   // Not awaited: executeJavaScript can wait for the whole page to finish loading.
