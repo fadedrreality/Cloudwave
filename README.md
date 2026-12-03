@@ -133,6 +133,17 @@ Shell knobs a theme can set on `:root`: `--cw-accent-2` (gradient partner of the
 The content area's edges are CSS variables on `<html>` (`--cw-top`, `--cw-left`, `--cw-right`,
 `--cw-bottom`), and `html.cw-layout-<name>` lets a theme style SoundCloud's pages per layout.
 
+## Cloudwave's own pages
+
+In the Dock, Float and Panel layouts, Home, Search and Library are drawn by Cloudwave
+(`src/shell/views.js` + `views.css`, injected with the shell). SoundCloud's page for the same
+address stays loaded underneath, hidden: Cloudwave reads what it shows (shelves, results,
+artwork), draws it its own way, and its play buttons press SoundCloud's, so playback, the queue
+and autoplay are SoundCloud's own. SoundCloud's page is kept scrolled in step with Cloudwave's,
+so artwork and further results load as you scroll. If a page can't be read (still loading, or
+SoundCloud changed its markup), when a SoundCloud dialog or an extension page is open, or after
+clicking "SoundCloud's version", SoundCloud's own page shows instead.
+
 ## Equalizer
 
 Settings → Equalizer: 10 bands (32 Hz – 16 kHz, ±12 dB), a preamp, presets and a live response

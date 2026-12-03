@@ -223,7 +223,8 @@ async function injectShell() {
   const code =
     `(function(css){
 ${readShell('shell.js')}
-})(${JSON.stringify(readShell('shell.css'))});
+${readShell('views.js')}
+})(${JSON.stringify(readShell('shell.css') + readShell('views.css'))});
 ` +
     '//# sourceURL=cloudwave-shell://shell.js';
   // Not awaited: executeJavaScript can wait for the whole page to finish loading.
