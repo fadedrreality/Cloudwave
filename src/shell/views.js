@@ -361,7 +361,8 @@ const noScrollbar = document.createElement('style');
 noScrollbar.id = 'cw-no-scrollbar';
 noScrollbar.textContent = 'html{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;width:0!important}';
 function pageScrollbar() {
-  const hide = app.dataset.layout !== 'classic' && (app.classList.contains('full-open') || !view.hidden || !!pageState.active);
+  const hide = app.dataset.layout !== 'classic' &&
+    (app.classList.contains('full-open') || app.classList.contains('social-open') || !view.hidden || !!pageState.active);
   if (hide && !noScrollbar.isConnected) (document.head || document.documentElement).appendChild(noScrollbar);
   else if (!hide && noScrollbar.isConnected) noScrollbar.remove();
 }

@@ -13,7 +13,7 @@ try {
   console.error('[cloudwave] equalizer failed to start', e);
 }
 
-const VERSION = '0.2.4';
+const VERSION = '0.2.5';
 const $ = (sel) => document.querySelector(sel);
 
 // SoundCloud's player bar selectors. If SoundCloud changes its markup, fix them here.
@@ -608,13 +608,28 @@ function readUser() {
   return { href, name, avatar: m ? m[1].replace(/-t\d+x\d+\./, '-t200x200.') : '' };
 }
 
+// Profiles and friends (the shell's Friends view). The main process decides what each request
+// may do (src/social.js); arguments are copied to plain data on the way.
+const SOCIAL_OPS = new Set(['account', 'signIn', 'cancelSignIn', 'me', 'profile', 'saveProfile', 'saveFavorites', 'friends', 'search', 'addFriend', 'removeFriend', 'report']);
+let socialAccount = null;
+ipcRenderer.on('social:account', (_e, a) => {
+  socialAccount = a;
+  emit('account', a);
+});
+const social = {
+  call: (op, ...args) =>
+    SOCIAL_OPS.has(op) ? ipcRenderer.invoke('social:call', op, JSON.parse(JSON.stringify(args))) : Promise.reject(new Error('Unknown request')),
+  account: () => socialAccount,
+};
+
 const SHELL_CMDS = new Set(['toggle', 'next', 'prev', 'like', 'shuffle', 'repeat', 'mute', 'queue']);
 contextBridge.exposeInMainWorld('cloudwaveShell', {
   layout: () => layout,
   state: () => readState(),
   user: () => readUser(),
   window: () => winState,
-  on: (ev, fn) => (['state', 'track', 'pages', 'layout', 'win', 'services', 'update', 'shortcut'].includes(ev) ? on(ev, fn) : () => {}),
+  on: (ev, fn) => (['state', 'track', 'pages', 'layout', 'win', 'services', 'update', 'shortcut', 'account'].includes(ev) ? on(ev, fn) : () => {}),
+  social,
   update: () => updateState,
   installUpdate: () => ipcRenderer.send('update:install'),
   service: (name) => services.get(String(name)) || null,

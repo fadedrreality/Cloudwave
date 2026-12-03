@@ -213,6 +213,26 @@ with a D1 database). With an account you can:
   **review queue** until an admin approves it. Users can report extensions; five reports hide one
   until it's reviewed again.
 
+### Profiles and friends
+
+**Friends** in the navigation opens Cloudwave's social view (`src/shell/social.js`; the main
+process side is `src/social.js`):
+
+- **Your profile**: Discord name and avatar, a bio, a banner (a preset gradient or one of your
+  favorite songs' artwork), an accent color, up to 12 **favorite songs** (the ★ in the full-screen
+  player adds the song that's playing) and **this month's stats** (plays, minutes, top tracks and
+  artists). A play counts after 30 seconds of a track.
+- **Friends**: find people by their Discord name, send a request, accept or decline. Friends see
+  what each other is **listening to right now** and can press play to listen too.
+- **Privacy**, in Edit profile: a private profile shows only your name and avatar to people who
+  aren't your friends; "Share what I'm listening to" off sends nothing about what you play;
+  monthly stats can be hidden. People can always find you by name to send a request.
+- **Reports**: anyone can report a profile. Admins see them at `GET /admin/profile-reports` and
+  can ban (`POST /admin/users/<id>/ban`), which hides that person everywhere.
+
+Profiles only accept SoundCloud links and SoundCloud artwork (`i*.sndcdn.com`), so they can't link
+anywhere else or load pictures from other hosts.
+
 How sign-in works: the browser opens Discord, Discord sends it to the server, and the server sends
 it on to a one-time address on your own PC (`http://127.0.0.1:<random port>`) where Cloudwave is
 listening. Cloudwave then proves it started the sign-in (PKCE) and gets a session token, which is
