@@ -42,22 +42,22 @@ const I = {
   download: 'M5 20h14v-2H5zM19 9h-4V3H9v6H5l7 7z',
   friends: 'M16.5 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6m7.5 3c-1.8 0-5.5.9-5.5 2.8V19h11v-2.2c0-1.9-3.7-2.8-5.5-2.8M9 13c-2.3 0-7 1.2-7 3.5V19h7v-2.2c0-.9.3-2.3 2.4-3.5C10.5 13.1 9.7 13 9 13',
   star: 'M12 17.3 18.2 21l-1.6-7L22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.4 14l-1.6 7z',
+  more: 'M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4m6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4m6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
   starLine: 'M22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.4 14l-1.6 7L12 17.3 18.2 21l-1.6-7zM12 15.4l-3.8 2.3 1-4.3-3.3-2.9 4.4-.4L12 6.1l1.7 4 4.4.4-3.3 2.9 1 4.3z',
 };
 // Filled in by social.js (profiles and friends), which runs after this file in the same scope.
 const socialHooks = { open: null, close: null, isOpen: () => false, badge: 0 };
 
+// Home and Library; Liked songs, Playlists and Albums live inside the Library (views.js). In the
+// top bar Library stays lit on those pages too (tabMatch); the sidebar lists them separately.
 const NAV = [
   { id: 'home', label: 'Home', href: '/discover', icon: 'home', match: /^\/(discover)?$/ },
-  { id: 'feed', label: 'Feed', href: '/feed', icon: 'feed', match: /^\/feed/ },
-  { id: 'library', label: 'Library', href: '/you/library', icon: 'library', match: /^\/you\/library/ },
+  { id: 'library', label: 'Library', href: '/you/library', icon: 'library', match: /^\/you\/library/, tabMatch: /^\/you\/(library|likes|sets|albums)\b/ },
 ];
 const MINE = [
-  { id: 'likes', label: 'Likes', href: '/you/likes', icon: 'heart', match: /^\/you\/likes/ },
+  { id: 'likes', label: 'Liked songs', href: '/you/likes', icon: 'heart', match: /^\/you\/likes/ },
   { id: 'sets', label: 'Playlists', href: '/you/sets', icon: 'playlist', match: /^\/you\/sets/ },
   { id: 'albums', label: 'Albums', href: '/you/albums', icon: 'album', match: /^\/you\/albums/ },
-  { id: 'following', label: 'Following', href: '/you/following', icon: 'people', match: /^\/you\/following/ },
-  { id: 'history', label: 'History', href: '/you/history', icon: 'history', match: /^\/you\/history/ },
 ];
 
 // ---------------------------------------------------------------- DOM helpers
@@ -455,7 +455,10 @@ function renderNav() {
     el('div', 'sect', 'Your music'),
     ...MINE.map(navItem)
   );
-  tabs.replaceChildren(...NAV.map(navItem), navItem(MINE[0]), friendsItem());
+  // Top bar: just Home, Library and Friends; extension pages go in the "More" menu.
+  tabs.replaceChildren(...NAV.map(navItem), friendsItem());
+  moreMenu.replaceChildren();
+  closeMore();
   if (pageState.pages.length) {
     navBox.append(el('div', 'sect', 'Extensions'));
     for (const p of pageState.pages) {
@@ -466,18 +469,56 @@ function renderNav() {
         b.dataset.page = p.id;
         b.setAttribute('part', 'nav-item');
         b.addEventListener('click', () => {
+          closeMore();
           socialHooks.close?.();
           api.openPage(p.id);
         });
         return b;
       };
       navBox.append(make());
-      tabs.append(make());
+      moreMenu.append(make());
     }
+    tabs.append(moreBtn);
   }
   markActive();
   fitTabs();
 }
+
+// "More": a small menu under its button, listing the extension pages.
+const moreBtn = el('button', 'item more', icon('more'), el('span', 'lbl', 'More'));
+moreBtn.type = 'button';
+moreBtn.title = 'More';
+moreBtn.dataset.id = 'more';
+moreBtn.setAttribute('part', 'nav-item');
+moreBtn.setAttribute('aria-haspopup', 'menu');
+const moreMenu = el('div', 'menu');
+moreMenu.setAttribute('role', 'menu');
+moreMenu.setAttribute('part', 'more-menu');
+moreMenu.hidden = true;
+app.appendChild(moreMenu);
+function closeMore() {
+  moreMenu.hidden = true;
+  moreBtn.classList.remove('open');
+  moreBtn.setAttribute('aria-expanded', 'false');
+}
+moreBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!moreMenu.hidden) return closeMore();
+  const r = moreBtn.getBoundingClientRect();
+  moreMenu.style.top = `${Math.round(r.bottom + 8)}px`;
+  moreMenu.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - 248)))}px`;
+  moreMenu.hidden = false;
+  moreBtn.classList.add('open');
+  moreBtn.setAttribute('aria-expanded', 'true');
+});
+root.addEventListener('pointerdown', (e) => {
+  if (!moreMenu.hidden && !moreMenu.contains(e.target) && !moreBtn.contains(e.target)) closeMore();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!moreMenu.hidden && e.target !== host) closeMore(); // a click on SoundCloud's page
+});
+window.addEventListener('keydown', (e) => e.key === 'Escape' && !moreMenu.hidden && closeMore());
+window.addEventListener('blur', closeMore);
 
 // Too many tabs for the window (extensions add their own): show icons only, then scroll.
 function fitTabs() {
@@ -497,10 +538,12 @@ function markActive() {
       on = social;
       if (socialHooks.badge) b.dataset.badge = String(socialHooks.badge);
       else delete b.dataset.badge;
-    } else if (b.dataset.page) on = !social && b.dataset.page === active;
+    } else if (b.dataset.id === 'more') on = !social && !!active; // an extension page is open
+    else if (b.dataset.page) on = !social && b.dataset.page === active;
     else {
       const item = [...NAV, ...MINE].find((i) => i.id === b.dataset.id);
-      on = !social && !active && !!item && item.match.test(path);
+      const re = item && (b.closest('.tabs') && item.tabMatch) || item?.match;
+      on = !social && !active && !!item && re.test(path);
     }
     b.classList.toggle('active', on);
   }
