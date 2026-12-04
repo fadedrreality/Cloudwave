@@ -1,7 +1,7 @@
 {
   "name": "cloudwave",
   "productName": "Cloudwave",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "A desktop SoundCloud client with themes, extensions and Discord Rich Presence",
   "main": "src/main.js",
   "license": "MIT",
