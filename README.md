@@ -4,7 +4,7 @@
 
 A desktop SoundCloud app for Windows with themes, extensions and Discord status.
 
-Download the installer from [Releases](https://github.com/fadedrreality/Cloudwave/releases/latest). It updates itself.
+Download the installer from [Releases](https://github.com/fadedrreality/nymori/releases/latest). It updates itself.
 
 ## Features
 

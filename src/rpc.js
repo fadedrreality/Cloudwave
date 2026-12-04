@@ -6,7 +6,7 @@ const { DiscordIPC } = require('./discord-ipc');
 // Settings → Discord → "Custom application ID" can override it.
 const DEFAULT_CLIENT_ID = '1577532743724572732';
 // Where the "Get nymori" button on your status leads.
-const GET_URL = 'https://github.com/fadedrreality/Cloudwave/releases/latest';
+const GET_URL = 'https://github.com/fadedrreality/nymori/releases/latest';
 
 const events = new EventEmitter();
 const RETRY_MS = 15000;
