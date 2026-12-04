@@ -1,10 +1,13 @@
 {
   "id": "music-video",
   "name": "Music Video",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Watch the official music video of the song you're playing. Opens from the Video button; SoundCloud pauses while it plays and picks up again after.",
   "author": "nymori",
   "swatch": "linear-gradient(135deg,#1f0a0a 0%,#b91c1c 55%,#fb7185 100%)",
   "icon": "🎬",
-  "main": "main.js"
+  "main": "main.js",
+  "network": [
+    "cloudwave-api.cloudwave-app.workers.dev"
+  ]
 }

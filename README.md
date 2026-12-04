@@ -40,7 +40,7 @@ its variables on `html.cw-sc body.theme-dark` (`--background-surface-color`, `--
 A folder in `%APPDATA%/cloudwave/extensions` with a `manifest.json` and a `main.js`:
 
 ```json
-{ "id": "my-ext", "name": "My Extension", "version": "1.0.0", "main": "main.js" }
+{ "id": "my-ext", "name": "My Extension", "version": "1.0.0", "main": "main.js", "network": ["lrclib.net"] }
 ```
 
 ```js
@@ -52,11 +52,14 @@ cloudwave.registerShortcut({ id: 'hi', title: 'Say hi', keys: 'Ctrl+Shift+H', ru
 ```
 
 See `extensions/lyrics` and `extensions/stats` for full examples. Extensions run inside SoundCloud
-with your login, so only install ones you trust.
+with your login, so only install ones you trust. `cloudwave.fetch()` only reaches the sites listed
+under `network`. Community extensions are reviewed before they're listed, and the app shows what
+they can do before you install them.
 
 ## Account server
 
 In `server/`: `npm install`, `npx wrangler login`, create a D1 database named `cloudwave`, run
 `npm run db:init`, add the secrets `DISCORD_CLIENT_SECRET` and `YOUTUBE_API_KEY` with
-`npx wrangler secret put`, then `npm run deploy`. Put the server address in `package.json`
+`npx wrangler secret put`, then `npm run deploy`. Existing databases: run `npm run db:migrate` once
+before deploying 0.5.0. Put the server address in `package.json`
 (`cloudwave.apiUrl`) and add `<address>/auth/callback` as a redirect in Discord's developer portal.

@@ -1,7 +1,7 @@
 {
   "name": "cloudwave",
   "productName": "nymori",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "A desktop SoundCloud client with themes, extensions and Discord Rich Presence",
   "main": "src/main.js",
   "license": "MIT",

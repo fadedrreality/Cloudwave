@@ -2,7 +2,7 @@
 // Window layout: a frameless BaseWindow holding two views —
 //   bar: our own title bar (local HTML, themeable, player controls)
 //   sc:  soundcloud.com, with a preload that exposes the extension API
-const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme, dialog } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme, dialog, screen } = require('electron');
 const path = require('path');
 // The app used to be called Cloudwave, and Electron names the data folder after the app. Keep using
 // the old folder so settings, themes, extensions and the SoundCloud login carry over.
@@ -18,6 +18,7 @@ const cloud = require('./cloud');
 const shortcuts = require('./shortcuts');
 const social = require('./social');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const SC_HOME = 'https://soundcloud.com/';
 const BAR_HEIGHT = 44;
@@ -254,6 +255,12 @@ function saveWindowState() {
 function setupSoundCloudView() {
   const wc = sc.webContents;
 
+  // Settings → General → "Now playing notifications": whether the page may show Windows
+  // notifications (SoundCloud's own and extensions'). Everything else keeps Electron's default (allowed).
+  const notificationsOn = () => store.get('notifications')?.nowPlaying !== false;
+  wc.session.setPermissionCheckHandler((_wc, permission) => (permission === 'notifications' ? notificationsOn() : true));
+  wc.session.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'notifications' ? notificationsOn() : true));
+
   wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
     if (!isMainFrame || code === -3) return; // -3 = aborted (normal during navigation)
     scLoadFailed = true;
@@ -377,6 +384,7 @@ function showSignInHelp() {
   signinWin = new BrowserWindow({
     width: 560,
     height: 640,
+    ...overMainWindow(560, 640),
     resizable: false,
     parent: win || undefined,
     frame: false,
@@ -435,14 +443,34 @@ ipcMain.handle('auth:signOut', async () => {
   sc.webContents.loadURL(SC_HOME);
 });
 
+// Centered over the main window, so Settings opens on the screen the app is on (not the primary one).
+function overMainWindow(width, height) {
+  if (!win || win.isDestroyed()) return {};
+  const b = win.getBounds();
+  const area = screen.getDisplayMatching(b).workArea;
+  const w = Math.min(width, area.width);
+  const h = Math.min(height, area.height);
+  const x = Math.round(Math.min(Math.max(b.x + (b.width - w) / 2, area.x), area.x + area.width - w));
+  const y = Math.round(Math.min(Math.max(b.y + (b.height - h) / 2, area.y), area.y + area.height - h));
+  return { x, y, width: w, height: h };
+}
+
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) {
+    if (settingsWin.isMinimized()) settingsWin.restore();
+    // Left on another screen: bring it over to the app.
+    if (win && screen.getDisplayMatching(settingsWin.getBounds()).id !== screen.getDisplayMatching(win.getBounds()).id) {
+      const [w, h] = settingsWin.getSize();
+      settingsWin.setBounds(overMainWindow(w, h));
+    }
+    settingsWin.show();
     settingsWin.focus();
     return;
   }
   settingsWin = new BrowserWindow({
     width: 880,
     height: 640,
+    ...overMainWindow(880, 640),
     minWidth: 720,
     minHeight: 480,
     parent: win || undefined,
@@ -577,15 +605,22 @@ function isExtensionEnabled(ext) {
   return typeof v === 'boolean' ? v : ext.enabledByDefault;
 }
 
+// Each running extension gets a secret token with its API, so the main process knows which
+// extension is asking (other code on the page can't pose as it) and what it declared it may do.
+const extTokens = new Map(); // token -> { id, network }
+
 async function injectExtensions() {
   const wc = sc.webContents;
+  extTokens.clear(); // the page reloaded: old tokens went with it
   for (const ext of content.listExtensions()) {
     if (!isExtensionEnabled(ext)) continue;
     if (ext.css) scCssKeys.push({ kind: 'ext', key: await wc.insertCSS(ext.css) });
     if (ext.js) {
       const id = JSON.stringify(ext.id);
+      const token = crypto.randomBytes(18).toString('hex');
+      extTokens.set(token, { id: ext.id, network: ext.network });
       const code =
-        `(function(){try{(function(cloudwave){\n${ext.js}\n})(window.cloudwave.forExtension(${id}));}` +
+        `(function(){try{(function(cloudwave){\n${ext.js}\n})(window.cloudwave.forExtension(${id}, ${JSON.stringify(token)}));}` +
         `catch(e){console.error('[cloudwave] extension ' + ${id} + ' crashed:', e);}})();\n` +
         `//# sourceURL=cloudwave-ext://${ext.id}/${ext.main}`;
       wc.executeJavaScript(code).catch((e) => console.error(`[extensions] ${ext.id}:`, e));
@@ -656,8 +691,10 @@ ipcMain.handle('pages:get', () => ({ pages: extPages, active: activePage }));
 ipcMain.on('page:open', (_e, id) => sc?.webContents.send('page:open', String(id)));
 
 // ---- network access for extensions: HTTPS GET only, size- and time-limited
-ipcMain.handle('ext:fetch', async (e, url, as) => {
+ipcMain.handle('ext:fetch', async (e, token, url, as) => {
   if (!sc || e.sender !== sc.webContents) throw new Error('not allowed');
+  const ext = extTokens.get(String(token));
+  if (!ext) throw new Error('not allowed');
   let u;
   try {
     u = new URL(url);
@@ -665,6 +702,10 @@ ipcMain.handle('ext:fetch', async (e, url, as) => {
     throw new Error('invalid URL');
   }
   if (u.protocol !== 'https:') throw new Error('only https:// URLs are allowed');
+  // Only the sites the extension lists under "network" in its manifest.
+  if (!content.hostAllowed(ext.network, u.hostname)) {
+    throw new Error(`${u.hostname} isn't in this extension's "network" list (manifest.json)`);
+  }
   const res = await fetch(u, {
     headers: { 'User-Agent': 'nymori/0.1 (desktop SoundCloud client)' },
     signal: AbortSignal.timeout(10000),
@@ -728,9 +769,15 @@ ipcMain.handle('account:queue', () => cloud.api('GET', '/admin/queue'));
 ipcMain.handle('account:decide', (_e, id, decision, note) =>
   cloud.api('POST', `/admin/extensions/${extId(id)}/${decision === 'approve' ? 'approve' : 'reject'}`, { note: String(note || '').slice(0, 300) })
 );
+// Admins: mark an extension's author as a verified publisher (or take it back).
+ipcMain.handle('account:verify', (_e, userId, verified) => {
+  if (!/^\d{5,25}$/.test(String(userId))) throw new Error('Invalid user');
+  return cloud.api('POST', `/admin/users/${userId}/${verified ? 'verify' : 'unverify'}`, {});
+});
 // The code of an extension under review, as text, for reading before approving.
 ipcMain.handle('account:viewExt', async (_e, id) => {
-  const r = await cloud.api('GET', `/extensions/${extId(id)}`);
+  // Anyone may read an approved extension's code before installing it; admins also see pending ones.
+  const r = await cloud.api('GET', `/extensions/${extId(id)}`, undefined, { anonymous: !cloud.signedIn });
   const files = Object.entries(r.files || {}).map(([p, b64]) => ({ path: p, text: Buffer.from(b64, 'base64').toString('utf8').slice(0, 200_000) }));
   return { manifest: r.manifest, files };
 });
@@ -795,7 +842,13 @@ ipcMain.handle('market:extGallery', () => marketplace.extGallery());
 ipcMain.handle('market:extCommunity', () => marketplace.extCommunity());
 ipcMain.handle('market:extInstall', async (_e, item) => {
   if (!item || typeof item !== 'object') throw new Error('bad request');
-  const id = await marketplace.installExtension({ source: String(item.source), id: String(item.id || ''), remote: item.remote && String(item.remote) });
+  const id = await marketplace.installExtension({
+    source: String(item.source),
+    id: String(item.id || ''),
+    remote: item.remote && String(item.remote),
+    // What the install dialog showed: the download must match it.
+    network: Array.isArray(item.network) ? item.network.map(String) : undefined,
+  });
   cloud.noteChange();
   sc?.webContents.reload();
   return id;
@@ -840,6 +893,7 @@ ipcMain.handle('app:info', () => ({
   installDir: app.isPackaged ? installDir() : '',
   openAtLogin: app.isPackaged ? app.getLoginItemSettings().openAtLogin : false,
   autoUpdates: store.get('updates')?.auto !== false,
+  notifications: store.get('notifications')?.nowPlaying !== false,
   update: updater.state(),
 }));
 ipcMain.on('app:checkUpdates', () => updater.check());
@@ -929,6 +983,8 @@ ipcMain.handle('settings:set', async (_e, key, value) => {
     store.set('updates.auto', value);
     updater.setAuto(value);
     if (value) updater.check(); // turned back on: catch up now
+  } else if (key === 'notifications.nowPlaying' && typeof value === 'boolean') {
+    store.set(key, value);
   } else if (key === 'openAtLogin' && typeof value === 'boolean') {
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: value });
   } else if (key === 'rpc.clientId' && typeof value === 'string') {

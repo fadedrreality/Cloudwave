@@ -177,7 +177,8 @@ async function authToken(request, env) {
 
 // ---------------------------------------------------------------- extensions
 
-const EXT_COLUMNS = 'e.id, e.name, e.description, e.version, e.status, e.note, e.installs, e.created, e.updated, e.owner_id';
+const EXT_COLUMNS = 'e.id, e.name, e.description, e.version, e.status, e.note, e.installs, e.created, e.updated, e.owner_id, e.network';
+const USER_COLUMNS = 'u.username, u.display_name, u.avatar, u.verified';
 
 function listItem(r, env) {
   return {
@@ -190,8 +191,29 @@ function listItem(r, env) {
     installs: r.installs,
     updated: r.updated,
     author: r.username ? publicUser({ id: r.owner_id, username: r.username, display_name: r.display_name, avatar: r.avatar }, env).name : '',
+    authorId: r.owner_id,
+    verified: !!r.verified, // a publisher the nymori team has checked
+    network: parseHosts(r.network), // the only sites it can send data to (enforced by the app)
     reports: r.reports ?? undefined,
   };
+}
+
+// manifest "network": hostnames the extension may fetch from. The app enforces the same list.
+function cleanHosts(list) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > 10) fail(400, '"network" must be a list of up to 10 hostnames, like ["lrclib.net"]');
+  const out = list.map((h) => String(h).trim().toLowerCase());
+  const bad = out.find((h) => !/^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h));
+  if (bad !== undefined) fail(400, `"network" has an invalid hostname: ${bad}`);
+  return [...new Set(out)];
+}
+function parseHosts(text) {
+  try {
+    const v = JSON.parse(text || '[]');
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
 }
 
 function validPath(p) {
@@ -207,6 +229,7 @@ async function publish(request, env) {
   if (RESERVED.has(id)) fail(400, 'That id belongs to a built-in nymori extension. Pick another one.');
   const name = String(manifest.name || '').trim().slice(0, 60);
   if (!name) fail(400, 'The manifest needs a "name"');
+  const network = cleanHosts(manifest.network);
 
   const paths = Object.keys(files);
   if (!paths.length || paths.length > MAX_EXT_FILES) fail(400, `Between 1 and ${MAX_EXT_FILES} files, please`);
@@ -230,14 +253,14 @@ async function publish(request, env) {
   // Every new version is reviewed again (admins' own are approved right away).
   const status = me.admin ? 'approved' : 'pending';
   const now = Date.now();
-  const cleanManifest = { ...manifest, id, name };
+  const cleanManifest = { ...manifest, id, name, network };
   const stored = JSON.stringify({ manifest: cleanManifest, files });
   await env.DB.prepare(
-    `INSERT INTO extensions (id, owner_id, name, description, version, files, status, note, created, updated)
-     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
+    `INSERT INTO extensions (id, owner_id, name, description, version, files, status, note, created, updated, network)
+     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description, version = excluded.version,
-       files = excluded.files, status = excluded.status, note = NULL, updated = excluded.updated`
-  ).bind(id, me.user.id, name, String(manifest.description || '').slice(0, 300), String(manifest.version || '1.0.0').slice(0, 20), stored, status, now, now).run();
+       files = excluded.files, status = excluded.status, note = NULL, updated = excluded.updated, network = excluded.network`
+  ).bind(id, me.user.id, name, String(manifest.description || '').slice(0, 300), String(manifest.version || '1.0.0').slice(0, 20), stored, status, now, now, JSON.stringify(network)).run();
   await env.DB.prepare('DELETE FROM reports WHERE ext_id = ?').bind(id).run();
   await env.DB.prepare('INSERT INTO publishes (user_id, created) VALUES (?, ?)').bind(me.user.id, now).run();
   return json({ id, status });
@@ -245,7 +268,7 @@ async function publish(request, env) {
 
 async function listExtensions(env) {
   const { results } = await env.DB.prepare(
-    `SELECT ${EXT_COLUMNS}, u.username, u.display_name, u.avatar FROM extensions e JOIN users u ON u.id = e.owner_id
+    `SELECT ${EXT_COLUMNS}, ${USER_COLUMNS} FROM extensions e JOIN users u ON u.id = e.owner_id
      WHERE e.status = 'approved' AND u.banned = 0 ORDER BY e.installs DESC, e.updated DESC LIMIT 200`
   ).all();
   return json(results.map((r) => listItem(r, env)));
@@ -253,18 +276,18 @@ async function listExtensions(env) {
 
 async function getExtension(request, env, id, { count }) {
   const me = await auth(request, env, { optional: true });
-  const row = await env.DB.prepare('SELECT * FROM extensions WHERE id = ?').bind(id).first();
+  const row = await env.DB.prepare('SELECT e.*, u.verified FROM extensions e JOIN users u ON u.id = e.owner_id WHERE e.id = ?').bind(id).first();
   const mayPreview = me && (me.admin || me.user.id === row?.owner_id);
   if (!row || (row.status !== 'approved' && !mayPreview)) fail(404, 'Extension not found');
   if (count && row.status === 'approved') await env.DB.prepare('UPDATE extensions SET installs = installs + 1 WHERE id = ?').bind(id).run();
   const { manifest, files } = JSON.parse(row.files);
-  return json({ id, version: row.version, status: row.status, manifest, files });
+  return json({ id, version: row.version, status: row.status, verified: !!row.verified, network: parseHosts(row.network), manifest, files });
 }
 
 async function myExtensions(request, env) {
   const me = await auth(request, env);
   const { results } = await env.DB.prepare(
-    `SELECT ${EXT_COLUMNS}, u.username, u.display_name, u.avatar FROM extensions e JOIN users u ON u.id = e.owner_id
+    `SELECT ${EXT_COLUMNS}, ${USER_COLUMNS} FROM extensions e JOIN users u ON u.id = e.owner_id
      WHERE e.owner_id = ? ORDER BY e.updated DESC`
   ).bind(me.user.id).all();
   return json(results.map((r) => listItem(r, env)));
@@ -300,7 +323,7 @@ async function adminQueue(request, env) {
   const me = await auth(request, env);
   if (!me.admin) fail(403, 'Admins only');
   const { results } = await env.DB.prepare(
-    `SELECT ${EXT_COLUMNS}, u.username, u.display_name, u.avatar,
+    `SELECT ${EXT_COLUMNS}, ${USER_COLUMNS},
        (SELECT COUNT(*) FROM reports r WHERE r.ext_id = e.id) AS reports
      FROM extensions e JOIN users u ON u.id = e.owner_id
      WHERE e.status = 'pending' OR e.id IN (SELECT ext_id FROM reports)
@@ -323,6 +346,15 @@ async function adminDecide(request, env, id, decision) {
   if (!r.meta.changes) fail(404, 'Extension not found');
   if (status === 'approved') await env.DB.prepare('DELETE FROM reports WHERE ext_id = ?').bind(id).run();
   return json({ ok: true, status });
+}
+
+// Mark a publisher as verified (or not). Their extensions show a "Verified" badge in the app.
+async function adminVerify(request, env, id, verified) {
+  const me = await auth(request, env);
+  if (!me.admin) fail(403, 'Admins only');
+  const r = await env.DB.prepare('UPDATE users SET verified = ? WHERE id = ?').bind(verified ? 1 : 0, id).run();
+  if (!r.meta.changes) fail(404, 'No such person');
+  return json({ ok: true, verified });
 }
 
 // ---------------------------------------------------------------- profiles and friends
@@ -665,6 +697,7 @@ async function route(request, env) {
   }
   if (M === 'POST' && (m = /^\/extensions\/([a-z0-9-]{2,40})\/report$/.exec(p))) return report(request, env, m[1]);
   if (M === 'GET' && p === '/admin/queue') return adminQueue(request, env);
+  if (M === 'POST' && (m = /^\/admin\/users\/([^/]+)\/(verify|unverify)$/.exec(p))) return adminVerify(request, env, userId(m[1]), m[2] === 'verify');
   if (M === 'POST' && (m = /^\/admin\/extensions\/([a-z0-9-]{2,40})\/(approve|reject)$/.exec(p))) return adminDecide(request, env, m[1], m[2]);
 
   fail(404, 'Not found');

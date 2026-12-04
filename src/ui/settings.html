@@ -160,6 +160,15 @@
   .btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; }
   dialog.code-view { width: min(900px, 92vw); max-height: 86vh; padding: 0; border: 1px solid var(--cw-border); border-radius: 12px; background: var(--cw-surface); color: var(--cw-text); }
   dialog.code-view::backdrop { background: rgba(0,0,0,.6); }
+  .verified { color: #7ee2a8; font-weight: 600; }
+  .perm { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--cw-bg); margin-top: 8px; }
+  .perm i { font-style: normal; flex: none; width: 20px; text-align: center; }
+  .perm.risk { border: 1px solid rgba(255,120,120,.35); }
+  .install-dlg { width: min(520px, 92vw); }
+  .install-dlg form { padding: 20px; }
+  .install-dlg .actions .grow { flex: 1; }
+  .install-dlg h3 { margin: 0 0 4px; }
+  .install-dlg label.trust { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
   .cv-head { position: sticky; top: 0; display: flex; gap: 8px; align-items: center; padding: 12px 16px; background: var(--cw-surface); border-bottom: 1px solid var(--cw-border); }
   .cv-head .btn { margin-left: auto; }
   .cv-file { padding: 12px 16px 4px; font-weight: 600; color: var(--cw-accent); }
@@ -192,6 +201,8 @@
         <button class="btn primary" id="genInstall" hidden>Update</button></div>
       <div class="card"><div class="grow"><b>Automatic updates</b><div class="muted">Download and install new versions by themselves. When off, an <b>Update</b> button shows up instead and nothing downloads until you click it.</div></div>
         <label class="switch"><input type="checkbox" id="genAuto"><span></span></label></div>
+      <div class="card"><div class="grow"><b>Now playing notifications</b><div class="muted">Show a Windows notification when a new song starts.</div></div>
+        <label class="switch"><input type="checkbox" id="genNotify"><span></span></label></div>
       <div class="card"><div class="grow"><b>Open when Windows starts</b><div class="muted">Start nymori when you sign in to Windows.</div></div>
         <label class="switch"><input type="checkbox" id="genLogin"><span></span></label></div>
       <div class="card"><div class="grow"><b>Installation</b><div class="muted gen-path" id="genPath"></div></div>
@@ -414,9 +425,11 @@
       const grow = mk('div', 'grow');
       grow.append(mk('b', null, x.name), mk('span', 'muted', 'v' + x.version), mk('span', 'tag', TAG[x.origin] || x.origin));
       const desc = mk('div', 'muted', x.description + (x.author ? ' — ' + x.author : ''));
+      const net = mk('div', 'muted', x.network?.length ? `Can send data to: ${x.network.join(', ')}` : 'Can’t send data to other sites');
+      net.style.fontSize = '12px';
       const msg = mk('div', 'mkmsg');
       msg.style.cssText = 'min-height:0;margin:4px 0 0';
-      grow.append(desc, msg);
+      grow.append(desc, net, msg);
       card.append(grow);
       if (x.origin === 'gallery' || x.origin === 'community') {
         const rm = mk('button', 'btn', 'Remove');
@@ -558,6 +571,8 @@
     const info = mk('div', 'info');
     info.append(mk('b', null, t.name));
     info.append(mk('small', null, [t.description, t.author && `by ${t.author}`, t.installs != null && `${t.installs} installs`].filter(Boolean).join(' · ')));
+    if (t.source === 'community' && t.verified) info.append(mk('small', 'verified', '✓ Verified publisher'));
+    else if (t.source === 'gallery') info.append(mk('small', 'verified', '✓ Made by nymori'));
     const row = mk('div', 'row');
     if (t.installed) {
       const rm = mk('button', 'btn', 'Remove');
@@ -572,16 +587,11 @@
     } else {
       const inst = mk('button', 'btn primary', 'Install');
       inst.onclick = async () => {
-        if (t.source === 'community' && inst.dataset.confirm !== '1') {
-          inst.dataset.confirm = '1';
-          inst.textContent = 'I trust it, install';
-          mkMsg(`${t.name} is by ${t.author}, not nymori. It will be able to use your SoundCloud account.`, 'err');
-          return;
-        }
+        if (t.source === 'community' && !(await confirmInstall(t))) return;
         inst.disabled = true;
         inst.textContent = 'Installing…';
         try {
-          await cw.invoke('market:extInstall', { source: t.source, id: t.id });
+          await cw.invoke('market:extInstall', { source: t.source, id: t.id, remote: t.remote, network: t.network });
           mkMsg(`Installed ${t.name}. SoundCloud reloaded to start it.`, 'ok');
           renderMarket();
           renderExtensions();
@@ -601,6 +611,61 @@
     }
     card.append(pv, info, row);
     return card;
+  }
+
+  // Before installing a community extension: who made it, what it can do, and its code.
+  // Resolves to true when you choose to install. Unverified publishers need an extra tick.
+  function confirmInstall(t) {
+    return new Promise((resolve) => {
+      const dlg = mk('dialog', 'code-view install-dlg');
+      const form = mk('form');
+      form.method = 'dialog';
+      const who = mk('div', 'muted');
+      who.append(`v${t.version} by ${t.author} · `, t.verified ? mk('span', 'verified', '✓ Verified publisher') : 'not a verified publisher');
+      const perm = (icon, text, risk) => {
+        const row = mk('div', 'perm' + (risk ? ' risk' : ''));
+        row.append(mk('i', null, icon), mk('div', null, text));
+        return row;
+      };
+      const net = t.network || [];
+      form.append(
+        mk('h3', null, `Install ${t.name}?`),
+        who,
+        perm('⚠', 'Runs inside SoundCloud. It can see the pages you open and act as your SoundCloud account: play, like, follow and read your library.', true),
+        perm('🌐', net.length ? `Can send data to: ${net.join(', ')}` : 'Can’t send data to other sites.'),
+        perm('✓', 'Checked by the nymori team before it was listed. You can report it if something’s wrong.')
+      );
+      let trust = null;
+      if (!t.verified) {
+        const label = mk('label', 'trust');
+        trust = mk('input');
+        trust.type = 'checkbox';
+        label.append(trust, `I trust ${t.author}`);
+        form.append(label);
+      }
+      const row = mk('div', 'actions');
+      row.style.margin = '16px 0 0';
+      const code = mk('button', 'btn', 'View code');
+      code.type = 'button';
+      code.onclick = () => viewCode({ id: t.remote, name: t.name, version: t.version, author: t.author });
+      const cancel = mk('button', 'btn', 'Cancel');
+      cancel.value = 'cancel';
+      const ok = mk('button', 'btn primary', 'Install');
+      ok.value = 'ok';
+      if (trust) {
+        ok.disabled = true;
+        trust.onchange = () => (ok.disabled = !trust.checked);
+      }
+      row.append(code, mk('span', 'grow'), cancel, ok);
+      form.append(row);
+      dlg.append(form);
+      dlg.onclose = () => {
+        resolve(dlg.returnValue === 'ok');
+        dlg.remove();
+      };
+      document.body.append(dlg);
+      dlg.showModal();
+    });
   }
 
   // A small text-question dialog (Electron has no prompt()). Resolves to the text, or null.
@@ -834,12 +899,15 @@
       card.style.alignItems = 'flex-start';
       const grow = mk('div', 'grow');
       grow.append(mk('b', null, x.name), mk('span', 'muted', 'v' + x.version + ' by ' + x.author), mk('span', 'tag', x.status));
+      if (x.verified) grow.append(mk('span', 'verified', ' ✓ verified'));
       grow.append(mk('div', 'muted', x.description));
+      grow.append(mk('div', 'muted', x.network?.length ? `Can send data to: ${x.network.join(', ')}` : 'Can’t send data to other sites'));
       if (x.reports) grow.append(mk('div', 'mkmsg err', `${x.reports} report(s): ${x.reportReasons.join(' · ')}`));
       const acts = mk('div', 'actions');
       acts.style.margin = '10px 0 0';
       acts.append(
         btn('Read the code', '', () => viewCode(x)),
+        btn(x.verified ? 'Unverify author' : 'Verify author', '', async () => { await cw.invoke('account:verify', x.authorId, !x.verified); loadQueue(); }),
         btn(x.status === 'approved' ? 'Keep it' : 'Approve', 'primary', async () => { await cw.invoke('account:decide', x.id, 'approve'); loadQueue(); }),
         btn('Reject', '', async () => {
           const note = await ask('Why are you rejecting it? The author sees this.', 'Reject');
@@ -1126,6 +1194,7 @@
     $('genSub').textContent = 'Startup, updates and this installation.';
     $('genAuto').checked = info.autoUpdates;
     $('genLogin').checked = info.openAtLogin;
+    $('genNotify').checked = info.notifications;
     $('genPath').textContent = info.installDir || 'Not installed (development run)';
     for (const id of ['genAuto', 'genLogin', 'genShowInstall', 'genUninstall']) $(id).disabled = !info.installed;
     renderUpdate(info.update);
@@ -1135,6 +1204,7 @@
   $('genInstall').onclick = () => cw.send('update:install');
   $('genAuto').onchange = () => cw.invoke('settings:set', 'updates.auto', $('genAuto').checked);
   $('genLogin').onchange = () => cw.invoke('settings:set', 'openAtLogin', $('genLogin').checked);
+  $('genNotify').onchange = () => cw.invoke('settings:set', 'notifications.nowPlaying', $('genNotify').checked);
   $('genShowInstall').onclick = () => cw.send('app:showInstall');
   $('genShowData').onclick = () => cw.send('app:showData');
   $('genUninstall').onclick = () => cw.invoke('app:uninstall');
