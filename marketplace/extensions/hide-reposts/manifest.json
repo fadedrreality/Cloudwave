@@ -3,7 +3,7 @@
   "name": "Hide Reposts",
   "version": "1.0.0",
   "description": "Your feed shows only new uploads from people you follow, without reposts.",
-  "author": "Cloudwave",
+  "author": "nymori",
   "swatch": "linear-gradient(135deg,#0c1220 0%,#1e3a8a 55%,#60a5fa 100%)",
   "icon": "🧹",
   "style": "style.css"

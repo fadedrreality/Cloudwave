@@ -1,11 +1,11 @@
 /**
  * @name Midnight
  * @description Deep blue-black SoundCloud with a violet accent and rounded artwork
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#0b0b12 0%,#1b1530 60%,#8b5cf6 100%)
  */
 
-/* ---------- Cloudwave's own UI (title bar, settings) ---------- */
+/* ---------- nymori's own UI (title bar, settings) ---------- */
 :root {
   --cw-bg: #0b0b12;
   --cw-surface: #10101a;

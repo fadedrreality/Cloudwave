@@ -7,7 +7,7 @@
 // The user's changes are stored as { [actionId]: combo }, where '' means "disabled".
 
 // Player shortcuts run inside SoundCloud's page (src/preload-sc.js), so they don't fire while
-// you're typing. The defaults are SoundCloud's own keys; Cloudwave takes those over.
+// you're typing. The defaults are SoundCloud's own keys; nymori takes those over.
 const PLAYER = [
   { id: 'player.toggle', title: 'Play / pause', keys: 'Space' },
   { id: 'player.next', title: 'Next track', keys: 'Shift+ArrowRight' },

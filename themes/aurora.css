@@ -1,13 +1,13 @@
 /**
  * @name Aurora
  * @description No sidebar: tabs up top and a floating glass player. Deep navy with teal and violet
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#070b14 0%,#172036 50%,#2dd4bf 80%,#8b5cf6 100%)
  * @scheme dark
  * @layout float
  */
 
-/* Cloudwave's UI: title bar, settings, and the float layout shell */
+/* nymori's UI: title bar, settings, and the float layout shell */
 :root {
   --cw-bg: #070b14;
   --cw-surface: #0d1322;

@@ -1,4 +1,6 @@
-# Cloudwave
+<img src="assets/icon-256.png" width="96" alt="">
+
+# nymori
 
 A desktop SoundCloud app for Windows with themes, extensions and Discord status.
 
@@ -6,7 +8,7 @@ Download the installer from [Releases](https://github.com/fadedrreality/Cloudwav
 
 ## Features
 
-- Themes and layouts, with a button to swap between Cloudwave's and SoundCloud's interface
+- Themes and layouts, with a button to swap between nymori's and SoundCloud's interface
 - Its own Home, Search and Library pages, with list or grid view
 - Equalizer, custom shortcuts
 - Extensions: lyrics, stats, speed & pitch, artist blocker, music videos and more

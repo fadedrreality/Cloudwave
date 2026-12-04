@@ -2,7 +2,7 @@
 //  1. On launch a small splash checks for an update. If there is one it downloads it (with
 //     progress) and restarts straight into the new version. No prompts.
 //  2. While the app runs it checks again every 30 minutes. A downloaded update is installed the
-//     next time Cloudwave closes, or right away from the "Update" button in the top bar.
+//     next time nymori closes, or right away from the "Update" button in the top bar.
 // With automatic updates turned off (Settings → General), nothing is downloaded by itself:
 // checks still run, and an available update shows as "Update" in the top bar and in Settings,
 // downloading and installing only when clicked.
@@ -65,7 +65,7 @@ function createSplash() {
     center: true,
     skipTaskbar: false,
     backgroundColor: '#0e0e12',
-    title: 'Cloudwave',
+    title: 'nymori',
     icon: path.join(__dirname, '..', 'assets', 'icon-256.png'),
     webPreferences: { preload: path.join(__dirname, 'preload-splash.js'), contextIsolation: true, sandbox: true },
   });

@@ -1,4 +1,4 @@
-// Cloudwave: keep SoundCloud's playback updates from eating CPU and memory.
+// nymori: keep SoundCloud's playback updates from eating CPU and memory.
 // Runs in SoundCloud's page and in its track-page iframes (soundcloud.com/n/...), in every layout.
 //
 // While music plays, SoundCloud refreshes everything that shows the playback position (the
@@ -71,7 +71,7 @@
 
   // SoundCloud's analytics script (dwt.soundcloud.com/tags.js) asks for the list of cameras and
   // microphones when the page loads. Answering it makes Chromium start its camera service: a
-  // separate process of about 60 MB that then runs until Cloudwave closes. Nothing in a music
+  // separate process of about 60 MB that then runs until nymori closes. Nothing in a music
   // player needs that list, so the answer is an empty one. (Playback, and picking the output
   // device in Windows, don't go through this.)
   if (window.MediaDevices?.prototype?.enumerateDevices) {

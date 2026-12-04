@@ -1,10 +1,10 @@
-// Cloudwave account: sign in with Discord, back up your setup, and use the online extension
-// marketplace. All of it goes through Cloudwave's own small server (server/ in this repo).
+// nymori account: sign in with Discord, back up your setup, and use the online extension
+// marketplace. All of it goes through nymori's own small server (server/ in this repo).
 //
-// Signing in: Cloudwave opens Discord's sign-in page in your normal browser. When you approve,
+// Signing in: nymori opens Discord's sign-in page in your normal browser. When you approve,
 // the browser is sent to a one-time address on this PC (http://127.0.0.1:<random port>), where
-// Cloudwave is listening, and Cloudwave exchanges what it receives for a session token, proving
-// with a secret it never sent anywhere (PKCE) that it started the sign-in. Cloudwave never sees
+// nymori is listening, and nymori exchanges what it receives for a session token, proving
+// with a secret it never sent anywhere (PKCE) that it started the sign-in. nymori never sees
 // your Discord password or a Discord token. The session token is encrypted with Windows (DPAPI)
 // before it touches the disk.
 const { app, safeStorage, shell } = require('electron');
@@ -16,7 +16,7 @@ const path = require('path');
 const pkg = require('../package.json');
 
 const API = String(process.env.CLOUDWAVE_API_URL || pkg.cloudwave?.apiUrl || '').replace(/\/+$/, '');
-const UA = `Cloudwave/${pkg.version} (desktop SoundCloud client)`;
+const UA = `nymori/${pkg.version} (desktop SoundCloud client)`;
 const SIGNIN_TIMEOUT = 5 * 60 * 1000;
 
 const events = new EventEmitter();
@@ -73,7 +73,7 @@ function dropToken() {
 // ---------------------------------------------------------------- server API
 
 async function api(method, route, data, { anonymous = false } = {}) {
-  if (!API) throw new Error('Cloudwave’s server isn’t set up in this build yet.');
+  if (!API) throw new Error('nymori’s server isn’t set up in this build yet.');
   const headers = { 'User-Agent': UA, Accept: 'application/json' };
   if (token && !anonymous) headers.Authorization = `Bearer ${token}`;
   if (data !== undefined) headers['Content-Type'] = 'application/json';
@@ -86,7 +86,7 @@ async function api(method, route, data, { anonymous = false } = {}) {
       signal: AbortSignal.timeout(20000),
     });
   } catch {
-    throw new Error('Can’t reach the Cloudwave server. Check your connection.');
+    throw new Error('Can’t reach the nymori server. Check your connection.');
   }
   const out = await res.json().catch(() => ({}));
   if (res.status === 401 && token && !anonymous) {
@@ -113,12 +113,12 @@ function closeLoopback() {
 }
 
 const DONE_PAGE = (title, text) =>
-  `<!doctype html><meta charset="utf-8"><title>Cloudwave</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;` +
+  `<!doctype html><meta charset="utf-8"><title>nymori</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;` +
   `background:#0b0d14;color:#e7e9f2;font:16px/1.5 system-ui,sans-serif;text-align:center}p{color:#9aa0b4}</style>` +
   `<div><h2>${title}</h2><p>${text}</p></div>`;
 
 async function signIn() {
-  if (!API) throw new Error('Cloudwave’s server isn’t set up in this build yet.');
+  if (!API) throw new Error('nymori’s server isn’t set up in this build yet.');
   cancel();
   lastError = '';
   const nonce = crypto.randomBytes(32).toString('hex');
@@ -138,10 +138,10 @@ async function signIn() {
       token = r.token;
       user = r.user;
       saveToken();
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(DONE_PAGE('You’re signed in', 'You can close this tab and go back to Cloudwave.'));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(DONE_PAGE('You’re signed in', 'You can close this tab and go back to nymori.'));
     } catch (e) {
       lastError = e.message;
-      res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' }).end(DONE_PAGE('Sign-in failed', 'Go back to Cloudwave and try again.'));
+      res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' }).end(DONE_PAGE('Sign-in failed', 'Go back to nymori and try again.'));
     }
     pending = null;
     changed();
@@ -218,7 +218,7 @@ const restore = () =>
   run('restore', async () => {
     const { data } = await api('GET', '/backup');
     if (!data) throw new Error('No backup on this account yet. Back up from another computer first.');
-    if (data.app !== 'cloudwave') throw new Error('That backup isn’t from Cloudwave.');
+    if (data.app !== 'cloudwave') throw new Error('That backup isn’t from nymori.');
     await hooks.apply(data);
   });
 

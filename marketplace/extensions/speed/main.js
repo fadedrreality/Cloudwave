@@ -48,7 +48,7 @@ applyAll();
 // The player is paused before it's ever played, so make sure a reload keeps the rate too.
 setInterval(applyAll, 2000);
 
-// Shortcuts (changeable in Settings → Shortcuts on Cloudwave 0.2.2+).
+// Shortcuts (changeable in Settings → Shortcuts on nymori 0.2.2+).
 if (cloudwave.registerShortcut) {
   cloudwave.registerShortcut({ id: 'faster', title: 'Speed up', keys: 'Ctrl+Shift+ArrowUp', run: () => set(rate + 0.05) });
   cloudwave.registerShortcut({ id: 'slower', title: 'Slow down', keys: 'Ctrl+Shift+ArrowDown', run: () => set(rate - 0.05) });

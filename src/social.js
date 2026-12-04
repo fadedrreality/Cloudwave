@@ -1,4 +1,4 @@
-// Profiles and friends (Cloudwave account, through Cloudwave's server).
+// Profiles and friends (nymori account, through nymori's server).
 //
 // The Friends view lives in the SoundCloud page (src/shell/social.js) and asks for everything
 // through call() below, which only knows a fixed list of requests and checks their arguments.
@@ -85,7 +85,7 @@ const OPS = {
 async function call(op, args) {
   const fn = Object.hasOwn(OPS, op) ? OPS[op] : null;
   if (!fn) throw new Error('Unknown request');
-  if (op !== 'account' && op !== 'signIn' && op !== 'cancelSignIn' && !cloud.signedIn) throw new Error('Sign in to your Cloudwave account first.');
+  if (op !== 'account' && op !== 'signIn' && op !== 'cancelSignIn' && !cloud.signedIn) throw new Error('Sign in to your nymori account first.');
   return fn(...(Array.isArray(args) ? args.slice(0, 3) : []));
 }
 
@@ -164,7 +164,7 @@ cloud.on('state', (s) => {
   } else schedulePresence();
 });
 
-// Closing Cloudwave: stop showing as listening (best effort; otherwise it expires on its own).
+// Closing nymori: stop showing as listening (best effort; otherwise it expires on its own).
 function stop() {
   if (cloud.signedIn && share && lastSent) cloud.api('POST', '/me/presence', { track: null }).catch(() => {});
 }

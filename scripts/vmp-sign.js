@@ -1,6 +1,6 @@
 // electron-builder afterSign hook (runs after the .exe gets its icon/version stamped): VMP-sign the packaged app with castlabs EVS, so SoundCloud's
 // DRM (Widevine) licence server accepts it. Same as `npm run sign`, but on the packaged folder
-// (Cloudwave.exe), and before the installer is built around it.
+// (nymori.exe), and before the installer is built around it.
 // Needs Python with castlabs-evs installed and signed in (you did this once for `npm run sign`).
 const { execFileSync } = require('child_process');
 const fs = require('fs');

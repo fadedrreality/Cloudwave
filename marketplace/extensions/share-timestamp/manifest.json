@@ -3,7 +3,7 @@
   "name": "Share at Time",
   "version": "1.1.0",
   "description": "Ctrl+Shift+C copies a link to the current track that starts exactly where you are.",
-  "author": "Cloudwave",
+  "author": "nymori",
   "swatch": "linear-gradient(135deg,#052e2b 0%,#0f766e 55%,#5eead4 100%)",
   "icon": "🔗",
   "main": "main.js"

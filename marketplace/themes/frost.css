@@ -1,12 +1,12 @@
 /**
  * @name Frost
  * @description Cool arctic grays with icy blue
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#1e232b 0%,#2e3540 55%,#88c0d0 100%)
  * @scheme dark
  */
 
-/* Cloudwave's own UI */
+/* nymori's own UI */
 :root {
   --cw-bg: #1e232b;
   --cw-surface: #242a33;

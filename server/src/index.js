@@ -1,8 +1,8 @@
-// Cloudwave server (Cloudflare Worker + D1).
+// nymori server (Cloudflare Worker + D1).
 //
 // Sign-in: "Sign in with Discord" in the app opens the browser. Discord sends the browser back
 // here, and this server sends it on to a one-time local address on the user's own PC
-// (http://127.0.0.1:<port>), where Cloudwave is waiting. The app proves it started the sign-in
+// (http://127.0.0.1:<port>), where nymori is waiting. The app proves it started the sign-in
 // (PKCE: it holds the secret "verifier" behind the "challenge" it sent) and gets a session token.
 // Someone who tricks another person into opening a sign-in link gets nothing: the code is
 // delivered to the victim's own PC, and it only works with the verifier.
@@ -17,7 +17,7 @@ const MAX_EXT_BYTES = 512 * 1024;
 const MAX_EXT_FILES = 30;
 const PUBLISHES_PER_DAY = 20;
 const REPORTS_TO_HIDE = 5;
-// Ids that would clash with Cloudwave's own extensions.
+// Ids that would clash with nymori's own extensions.
 const RESERVED = new Set([
   'clean-ui', 'lyrics', 'sleep-timer', 'stats', 'track-notifications',
   'speed', 'artist-blocker', 'share-timestamp', 'hide-reposts', 'ambient-art', 'music-video', 'cloudwave',
@@ -97,7 +97,7 @@ async function auth(request, env, { optional = false } = {}) {
     'SELECT s.created, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
   ).bind(hash).first();
   if (!row || Date.now() - row.created > SESSION_TTL) return optional ? null : fail(401, 'Your session expired. Sign in again.');
-  if (row.banned) fail(403, 'This account is banned from Cloudwave online features');
+  if (row.banned) fail(403, 'This account is banned from nymori online features');
   await env.DB.prepare('UPDATE sessions SET last_used = ? WHERE token_hash = ?').bind(Date.now(), hash).run();
   return { user: row, tokenHash: hash, admin: admins(env).has(row.id) };
 }
@@ -109,7 +109,7 @@ async function authStart(url, env) {
   const challenge = url.searchParams.get('challenge') || '';
   const port = Number(url.searchParams.get('port'));
   if (!/^[a-f0-9]{64}$/.test(state) || !/^[\w-]{43}$/.test(challenge) || !(port >= 1024 && port <= 65535)) {
-    return page('Invalid sign-in link', 'Start signing in again from Cloudwave.', 400);
+    return page('Invalid sign-in link', 'Start signing in again from nymori.', 400);
   }
   await env.DB.prepare('DELETE FROM logins WHERE created < ?').bind(Date.now() - LOGIN_TTL).run();
   await env.DB.prepare('INSERT OR IGNORE INTO logins (state, challenge, port, created) VALUES (?, ?, ?, ?)')
@@ -132,7 +132,7 @@ async function authCallback(url, env) {
   const login = /^[a-f0-9]{64}$/.test(state)
     ? await env.DB.prepare('SELECT * FROM logins WHERE state = ?').bind(state).first()
     : null;
-  if (!login || Date.now() - login.created > LOGIN_TTL) return page('Sign-in expired', 'Start signing in again from Cloudwave.', 400);
+  if (!login || Date.now() - login.created > LOGIN_TTL) return page('Sign-in expired', 'Start signing in again from nymori.', 400);
   if (!code) return page('Sign-in cancelled', 'You can close this tab.', 400);
 
   const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
@@ -143,10 +143,10 @@ async function authCallback(url, env) {
     },
     body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: `${url.origin}/auth/callback` }),
   });
-  if (!tokenRes.ok) return page('Discord sign-in failed', 'Try again from Cloudwave.', 502);
+  if (!tokenRes.ok) return page('Discord sign-in failed', 'Try again from nymori.', 502);
   const { access_token } = await tokenRes.json();
   const meRes = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${access_token}` } });
-  if (!meRes.ok) return page('Discord sign-in failed', 'Try again from Cloudwave.', 502);
+  if (!meRes.ok) return page('Discord sign-in failed', 'Try again from nymori.', 502);
   const me = await meRes.json(); // we only keep id, names and avatar; the Discord token is dropped here
 
   await env.DB.prepare(
@@ -156,7 +156,7 @@ async function authCallback(url, env) {
 
   const oneTime = randomHex(32);
   await env.DB.prepare('UPDATE logins SET user_id = ?, code = ? WHERE state = ?').bind(me.id, oneTime, state).run();
-  // Hand the one-time code to the Cloudwave app waiting on this PC.
+  // Hand the one-time code to the nymori app waiting on this PC.
   return Response.redirect(`http://127.0.0.1:${login.port}/cloudwave-auth?state=${state}&code=${oneTime}`, 302);
 }
 
@@ -204,7 +204,7 @@ async function publish(request, env) {
   if (!manifest || typeof manifest !== 'object' || !files || typeof files !== 'object') fail(400, 'Bad request');
   const id = String(manifest.id || '').toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) fail(400, 'The manifest needs an "id" of 2–40 letters, numbers or dashes');
-  if (RESERVED.has(id)) fail(400, 'That id belongs to a built-in Cloudwave extension. Pick another one.');
+  if (RESERVED.has(id)) fail(400, 'That id belongs to a built-in nymori extension. Pick another one.');
   const name = String(manifest.name || '').trim().slice(0, 60);
   if (!name) fail(400, 'The manifest needs a "name"');
 
@@ -326,9 +326,9 @@ async function adminDecide(request, env, id, decision) {
 }
 
 // ---------------------------------------------------------------- profiles and friends
-// Everyone signed in to Cloudwave has a profile: Discord name and avatar, a bio, a banner (a
+// Everyone signed in to nymori has a profile: Discord name and avatar, a bio, a banner (a
 // preset gradient or a favorite song's artwork), favorite songs and monthly listening stats.
-// Profiles are public to Cloudwave users unless set to private (friends only). Friends see what
+// Profiles are public to nymori users unless set to private (friends only). Friends see what
 // each other is playing, unless someone turns that off. Only SoundCloud links and SoundCloud
 // artwork are accepted, so profiles can't point anywhere else or load pictures from other hosts.
 
@@ -336,7 +336,7 @@ const BANNERS = new Set(['aurora', 'sunset', 'ocean', 'forest', 'candy', 'ember'
 const MAX_FAVORITES = 12;
 const MAX_FRIENDS = 300;
 const FRIEND_REQUESTS_PER_DAY = 40;
-const LIVE_MS = 6 * 60 * 1000; // presence older than this means they stopped or closed Cloudwave
+const LIVE_MS = 6 * 60 * 1000; // presence older than this means they stopped or closed nymori
 const MAX_BIO = 300;
 
 const isTrackUrl = (u) => /^https:\/\/soundcloud\.com\/[^\s"'<>]{1,250}$/.test(u);
@@ -769,7 +769,7 @@ async function findVideo(url, request, env) {
   if (cached && Date.now() - cached.created < (cached.video_id ? VIDEO_HIT_TTL : VIDEO_MISS_TTL)) {
     return json({ id: cached.video_id, title: cached.title, channel: cached.channel, cached: true });
   }
-  if (!env.YOUTUBE_API_KEY) fail(503, 'Music videos aren’t set up on this Cloudwave server yet');
+  if (!env.YOUTUBE_API_KEY) fail(503, 'Music videos aren’t set up on this nymori server yet');
   const ip = hex(await sha256(request.headers.get('CF-Connecting-IP') || 'unknown')).slice(0, 16);
   if (await limited(env, `video:${ip}`, VIDEO_LOOKUPS_PER_HOUR, 3600 * 1000)) fail(429, 'Too many lookups. Try again in a bit.');
 

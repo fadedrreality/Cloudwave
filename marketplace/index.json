@@ -3,7 +3,7 @@
     "id": "forest",
     "name": "Forest",
     "description": "Mossy greens and warm moonlight",
-    "author": "Cloudwave",
+    "author": "nymori",
     "scheme": "dark",
     "swatch": "linear-gradient(135deg,#0c1410 0%,#1a2a21 55%,#4ade80 100%)",
     "colors": [
@@ -18,7 +18,7 @@
     "id": "ember",
     "name": "Ember",
     "description": "Charcoal with glowing orange-red",
-    "author": "Cloudwave",
+    "author": "nymori",
     "scheme": "dark",
     "swatch": "linear-gradient(135deg,#120c0a 0%,#2a1c17 55%,#f97316 100%)",
     "colors": [
@@ -33,7 +33,7 @@
     "id": "oled",
     "name": "OLED",
     "description": "Pure black for OLED screens, white accents",
-    "author": "Cloudwave",
+    "author": "nymori",
     "scheme": "dark",
     "swatch": "linear-gradient(135deg,#000000 0%,#141414 55%,#ffffff 100%)",
     "colors": [
@@ -48,7 +48,7 @@
     "id": "neon",
     "name": "Neon",
     "description": "Late-night city: hot pink and electric cyan",
-    "author": "Cloudwave",
+    "author": "nymori",
     "scheme": "dark",
     "swatch": "linear-gradient(135deg,#0a0714 0%,#1c1433 55%,#ff2d95 100%)",
     "colors": [
@@ -63,7 +63,7 @@
     "id": "frost",
     "name": "Frost",
     "description": "Cool arctic grays with icy blue",
-    "author": "Cloudwave",
+    "author": "nymori",
     "scheme": "dark",
     "swatch": "linear-gradient(135deg,#1e232b 0%,#2e3540 55%,#88c0d0 100%)",
     "colors": [
@@ -78,7 +78,7 @@
     "id": "coffee",
     "name": "Coffee",
     "description": "Espresso browns and caramel",
-    "author": "Cloudwave",
+    "author": "nymori",
     "scheme": "dark",
     "swatch": "linear-gradient(135deg,#16110d 0%,#2b211a 55%,#d4a373 100%)",
     "colors": [
@@ -93,7 +93,7 @@
     "id": "sunset",
     "name": "Sunset",
     "description": "Dusky purple fading into peach",
-    "author": "Cloudwave",
+    "author": "nymori",
     "scheme": "dark",
     "swatch": "linear-gradient(135deg,#160f1f 0%,#2b1e3b 55%,#fb7185 100%)",
     "colors": [
@@ -108,7 +108,7 @@
     "id": "paper",
     "name": "Paper",
     "description": "Calm light theme, off-white and ink",
-    "author": "Cloudwave",
+    "author": "nymori",
     "scheme": "light",
     "swatch": "linear-gradient(135deg,#f7f5f0 0%,#ece8df 55%,#2f6fed 100%)",
     "colors": [

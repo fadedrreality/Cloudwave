@@ -1,4 +1,4 @@
-// Listening stats, recorded locally while Cloudwave plays.
+// Listening stats, recorded locally while nymori plays.
 // A "play" counts once you've listened to 30 seconds of a track (or half of a short one).
 const data = cloudwave.storage.get('data', { since: Date.now(), seconds: 0, tracks: {}, days: {} });
 let current = null; // { key, listened, counted }

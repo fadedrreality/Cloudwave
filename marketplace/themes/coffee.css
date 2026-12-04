@@ -1,12 +1,12 @@
 /**
  * @name Coffee
  * @description Espresso browns and caramel
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#16110d 0%,#2b211a 55%,#d4a373 100%)
  * @scheme dark
  */
 
-/* Cloudwave's own UI */
+/* nymori's own UI */
 :root {
   --cw-bg: #16110d;
   --cw-surface: #1e1712;

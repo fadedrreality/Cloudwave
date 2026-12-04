@@ -1,9 +1,12 @@
-// Cloudwave main process.
+// nymori main process.
 // Window layout: a frameless BaseWindow holding two views —
 //   bar: our own title bar (local HTML, themeable, player controls)
 //   sc:  soundcloud.com, with a preload that exposes the extension API
 const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme, dialog } = require('electron');
 const path = require('path');
+// The app used to be called Cloudwave, and Electron names the data folder after the app. Keep using
+// the old folder so settings, themes, extensions and the SoundCloud login carry over.
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'Cloudwave'));
 const store = require('./store');
 const content = require('./content');
 const rpc = require('./rpc');
@@ -26,7 +29,7 @@ const SHELL_DIR = path.join(__dirname, 'shell');
 if (DEV) app.commandLine.appendSwitch('remote-debugging-port', '9229');
 
 // Look like a normal Chrome so sign-in providers don't reject the embedded browser.
-app.userAgentFallback = app.userAgentFallback.replace(/\s(cloudwave|Electron)\/\S+/gi, '');
+app.userAgentFallback = app.userAgentFallback.replace(/\s(cloudwave|nymori|Electron)\/\S+/gi, '');
 
 let win = null;
 let bar = null;
@@ -118,7 +121,7 @@ function createMainWindow({ hidden = false } = {}) {
     minHeight: 600,
     frame: false,
     backgroundColor: '#101014',
-    title: 'Cloudwave',
+    title: 'nymori',
     icon: APP_ICON,
   });
   if (ws.maximized) win.maximize();
@@ -163,7 +166,7 @@ function createMainWindow({ hidden = false } = {}) {
 
 // ---------------------------------------------------------------- layouts
 // "classic": our title bar on top of SoundCloud's own interface.
-// "dock" / "float" / "panel": SoundCloud's header and player are hidden and Cloudwave's own
+// "dock" / "float" / "panel": SoundCloud's header and player are hidden and nymori's own
 // shell (src/shell) draws the navigation, player and window controls inside the page.
 
 function currentLayout() {
@@ -445,7 +448,7 @@ function openSettings() {
     parent: win || undefined,
     frame: false,
     backgroundColor: '#101014',
-    title: 'Cloudwave Settings',
+    title: 'nymori Settings',
     show: false,
     webPreferences: { preload: path.join(__dirname, 'preload-ui.js'), contextIsolation: true, sandbox: true },
   });
@@ -598,7 +601,7 @@ function broadcastUi(channel, ...args) {
 
 function updateWindowTitle() {
   if (!win) return;
-  win.setTitle(nowPlaying?.title ? `${nowPlaying.title} · ${nowPlaying.artist} — Cloudwave` : 'Cloudwave');
+  win.setTitle(nowPlaying?.title ? `${nowPlaying.title} · ${nowPlaying.artist} — nymori` : 'nymori');
 }
 
 // ---------------------------------------------------------------- IPC
@@ -663,7 +666,7 @@ ipcMain.handle('ext:fetch', async (e, url, as) => {
   }
   if (u.protocol !== 'https:') throw new Error('only https:// URLs are allowed');
   const res = await fetch(u, {
-    headers: { 'User-Agent': 'Cloudwave/0.1 (desktop SoundCloud client)' },
+    headers: { 'User-Agent': 'nymori/0.1 (desktop SoundCloud client)' },
     signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -672,14 +675,14 @@ ipcMain.handle('ext:fetch', async (e, url, as) => {
   return as === 'text' ? text : JSON.parse(text);
 });
 
-// ---- Cloudwave account (Discord sign-in through Cloudwave's server: backup, publishing, review)
+// ---- nymori account (Discord sign-in through nymori's server: backup, publishing, review)
 const errText = (e) => String(e?.message || e);
 const extId = (id) => {
   const s = String(id || '');
   if (!/^[a-z0-9-]{2,40}$/.test(s)) throw new Error('Invalid extension id');
   return s;
 };
-// "Wrong lyrics?" in the full-screen player: tell Cloudwave's server (no account needed).
+// "Wrong lyrics?" in the full-screen player: tell nymori's server (no account needed).
 ipcMain.on('lyrics:report', (e, r) => {
   if (!sc || e.sender !== sc.webContents || !r || typeof r !== 'object') return;
   const data = {
@@ -850,9 +853,9 @@ ipcMain.handle('app:uninstall', async () => {
     buttons: ['Uninstall', 'Cancel'],
     defaultId: 1,
     cancelId: 1,
-    title: 'Uninstall Cloudwave',
-    message: 'Uninstall Cloudwave?',
-    detail: 'Cloudwave will close and its uninstaller will start. Your themes, extensions and settings stay in your user folder unless the uninstaller removes them.',
+    title: 'Uninstall nymori',
+    message: 'Uninstall nymori?',
+    detail: 'nymori will close and its uninstaller will start. Your themes, extensions and settings stay in your user folder unless the uninstaller removes them.',
   });
   if (response !== 0) return { ok: false };
   require('child_process').spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
@@ -866,7 +869,7 @@ ipcMain.handle('rpc:status', () => rpc.status());
 
 ipcMain.handle('layout:get', () => ({ chosen: store.get('layout'), effective: currentLayout() }));
 
-// The swap button (title bar in Classic, top bar in the others): SoundCloud's interface <-> Cloudwave's.
+// The swap button (title bar in Classic, top bar in the others): SoundCloud's interface <-> nymori's.
 // Going to Classic remembers the layout you had, so swapping back restores it.
 ipcMain.on('ui:swap', async () => {
   if (currentLayout() !== 'classic') {

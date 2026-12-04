@@ -1,12 +1,12 @@
 /**
  * @name OLED
  * @description Pure black for OLED screens, white accents
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#000000 0%,#141414 55%,#ffffff 100%)
  * @scheme dark
  */
 
-/* Cloudwave's own UI */
+/* nymori's own UI */
 :root {
   --cw-bg: #000000;
   --cw-surface: #000000;
