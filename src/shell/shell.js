@@ -201,7 +201,7 @@ const repeatBtn = btn('toggle', 'repeat', 'Repeat', () => api.cmd('repeat'));
 const curEl = el('span', 'time cur', '0:00');
 const durEl = el('span', 'time dur', '0:00');
 const fill = el('div', 'fill');
-const knob = el('div', 'knob');
+const knob = el('div', 'knob-track', el('div', 'knob')); // moved with transform: see shell.css
 const bar = el('div', 'bar', el('div', 'rail', fill), knob);
 bar.setAttribute('part', 'progress');
 const progress = el('div', 'progress', curEl, bar, durEl);
@@ -368,7 +368,7 @@ const fRepeat = btn('toggle', 'repeat', 'Repeat', () => api.cmd('repeat'));
 const fCur = el('span', 'time cur', '0:00');
 const fDur = el('span', 'time dur', '0:00');
 const fFill = el('div', 'fill');
-const fKnob = el('div', 'knob');
+const fKnob = el('div', 'knob-track', el('div', 'knob'));
 const fBar = el('div', 'bar', el('div', 'rail', fFill), fKnob);
 // Lyrics (NetEase-style): the cover turns into a spinning record on the left and the synced
 // lines scroll on the right, the current one big and bright, the rest fading and blurring with
@@ -622,7 +622,7 @@ function tick() {
     if (dragging === b) continue;
     const frac = dur ? position() / dur : 0;
     f.style.transform = `scaleX(${frac})`;
-    k.style.left = `${frac * 100}%`;
+    k.style.transform = `translateX(${frac * 100}%)`;
     c.textContent = fmt(position());
   }
 }
@@ -639,7 +639,7 @@ function wireSeek(b, f, k, c) {
   };
   const show = (frac) => {
     f.style.transform = `scaleX(${frac})`;
-    k.style.left = `${frac * 100}%`;
+    k.style.transform = `translateX(${frac * 100}%)`;
     c.textContent = fmt(frac * (state?.duration || 0));
   };
   b.addEventListener('pointerdown', (e) => {

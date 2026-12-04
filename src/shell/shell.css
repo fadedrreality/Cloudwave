@@ -154,11 +154,14 @@ svg { width: 20px; height: 20px; fill: currentColor; flex: none; display: block;
 .rail { position: relative; width: 100%; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--tx) 14%, transparent); overflow: hidden; transition: height .12s; }
 .fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, var(--ac), var(--ac2)); border-radius: inherit; transition: transform .25s linear; }
 .bar.drag .fill { transition: none; }
+/* The knob rides a full-width track that slides with transform (not `left`): moving it then
+   costs no page layout, which matters because it moves several times a second, every frame. */
+.knob-track { position: absolute; inset: 0; pointer-events: none; transform: translateX(0); transition: transform .25s linear; }
+.bar.drag .knob-track { transition: none; }
 .knob {
-  position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); opacity: 0; transition: opacity .12s, left .25s linear;
+  position: absolute; top: 50%; left: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); opacity: 0; transition: opacity .12s;
 }
-.bar.drag .knob { transition: none; }
 .bar:hover .rail, .bar.drag .rail { height: 6px; }
 .bar:hover .knob, .bar.drag .knob { opacity: 1; }
 .extra { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
