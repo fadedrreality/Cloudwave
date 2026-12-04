@@ -10,7 +10,7 @@ const INVOKE = new Set([
   'auth:setToken', 'auth:signOut', 'pages:get',
   'market:gallery', 'market:community', 'market:install', 'market:uninstall', 'rpc:info',
   'np:get', 'settings:get', 'settings:set', 'theme:css', 'rpc:status', 'layout:get', 'update:state',
-  'themes:list', 'extensions:list', 'folder:open', 'content:reload',
+  'audio:outputs', 'themes:list', 'extensions:list', 'folder:open', 'content:reload',
   'market:extGallery', 'market:extCommunity', 'market:extInstall', 'market:extUninstall',
   'account:get', 'account:signIn', 'account:cancel', 'account:reopen', 'account:signOut', 'account:backup',
   'account:restore', 'account:autoBackup', 'account:publish', 'account:myExtensions', 'account:unpublish',

@@ -13,6 +13,7 @@ const DEFAULTS = {
   cloud: { autoBackup: false, gistId: '', lastBackup: 0 }, // nymori account backup
   eq: { enabled: false, preset: 'flat', preamp: 0, bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, // equalizer, dB
   updates: { auto: true }, // download and install updates by themselves
+  audio: { output: null }, // { id, label } of the output device, or null for the Windows default
   notifications: { nowPlaying: true }, // Windows notifications from the page (track changes)
   shortcuts: {}, // { [actionId]: 'Ctrl+Shift+B' | '' (off) }, only the ones changed from the defaults
 };

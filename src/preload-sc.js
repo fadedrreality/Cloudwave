@@ -612,7 +612,7 @@ function readUser() {
 
 // Profiles and friends (the shell's Friends view). The main process decides what each request
 // may do (src/social.js); arguments are copied to plain data on the way.
-const SOCIAL_OPS = new Set(['account', 'signIn', 'cancelSignIn', 'me', 'profile', 'saveProfile', 'saveFavorites', 'friends', 'search', 'addFriend', 'removeFriend', 'report']);
+const SOCIAL_OPS = new Set(['account', 'signIn', 'cancelSignIn', 'me', 'profile', 'saveProfile', 'saveFavorites', 'friends', 'search', 'addFriend', 'removeFriend', 'report', 'scLink', 'scStart', 'scCheck', 'scShow', 'scUnlink', 'scLookup']);
 let socialAccount = null;
 ipcRenderer.on('social:account', (_e, a) => {
   socialAccount = a;

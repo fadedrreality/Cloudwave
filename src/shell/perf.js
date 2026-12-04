@@ -75,8 +75,16 @@
   // player needs that list, so the answer is an empty one. (Playback, and picking the output
   // device in Windows, don't go through this.)
   if (window.MediaDevices?.prototype?.enumerateDevices) {
+    const realEnumerate = MediaDevices.prototype.enumerateDevices;
     MediaDevices.prototype.enumerateDevices = function enumerateDevices() {
       return Promise.resolve([]);
     };
+    // Settings → Audio output asks for the speakers and headphones, only while that page is open.
+    Object.defineProperty(window, '__cwOutputs', {
+      value: () =>
+        realEnumerate.call(navigator.mediaDevices).then((list) =>
+          list.filter((d) => d.kind === 'audiooutput').map((d) => ({ id: d.deviceId, label: d.label }))
+        ),
+    });
   }
 })();

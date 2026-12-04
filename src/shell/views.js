@@ -13,6 +13,11 @@ const view = el('div', 'view');
 view.setAttribute('part', 'view');
 view.hidden = true;
 app.prepend(view); // first, so the player, full-screen view and menus stay on top
+// The top bar can be see-through (floating layout). While one of nymori's pages covers
+// SoundCloud's, this strip sits behind the bar so SoundCloud's page doesn't show through it.
+const barCover = el('div', 'bar-cover');
+barCover.hidden = true;
+app.prepend(barCover);
 
 const txt = (n) => (n?.textContent || '').replace(/\s+/g, ' ').trim();
 const artOf = (n) => {
@@ -90,26 +95,25 @@ function readLibrary() {
 let scRequire = null;
 let scStores = null; // [track store, playlist store]
 let scStoresTried = 0;
+let scFound = {}; // resource type -> SoundCloud's store of those models
 function modelStores() {
   if (scStores) return scStores;
-  if (Date.now() - scStoresTried < 3000) return [];
-  scStoresTried = Date.now();
-  try {
-    if (!scRequire) {
-      const id = 'cloudwave-models';
-      window.webpackJsonp?.push([[id], { [id]: (m, e, r) => { scRequire = r; } }, [[id]]]);
-    }
-    const found = {};
-    for (const mod of Object.values(scRequire?.c || {})) {
-      const C = mod?.exports;
-      const t = typeof C === 'function' && C.prototype?.resource_type;
-      if ((t === 'sound' || t === 'playlist') && C.instances?._store) found[t] ||= C.instances._store;
-    }
-    if (found.sound && found.playlist) scStores = [found.sound, found.playlist];
-    return Object.values(found);
-  } catch {
-    return [];
+  if (Date.now() - scStoresTried >= 3000) {
+    scStoresTried = Date.now();
+    try {
+      if (!scRequire) {
+        const id = 'cloudwave-models';
+        window.webpackJsonp?.push([[id], { [id]: (m, e, r) => { scRequire = r; } }, [[id]]]);
+      }
+      for (const mod of Object.values(scRequire?.c || {})) {
+        const C = mod?.exports;
+        const t = typeof C === 'function' && C.prototype?.resource_type;
+        if ((t === 'sound' || t === 'playlist' || t === 'user') && C.instances?._store) scFound[t] ||= C.instances._store;
+      }
+      if (scFound.sound && scFound.playlist && scFound.user) scStores = [scFound.sound, scFound.playlist, scFound.user];
+    } catch {}
   }
+  return Object.values(scFound);
 }
 function scDetails() {
   const byPath = new Map();
@@ -208,6 +212,207 @@ function readSearch() {
   return { kind: 'search', q, tabs, results, artists };
 }
 
+// ---- a track's page (/artist/track)
+// The track itself comes from SoundCloud's track model (already in the page, see scDetails). The
+// comments and the related tracks come from SoundCloud's page under ours.
+
+// First parts of an address that are SoundCloud's own pages, not an artist.
+const NOT_ARTIST = /^\/(you|search|discover|stream|feed|upload|settings|messages|notifications|charts|pages|n|people|tags|stations|popular|terms-of-use|imprint|jobs|premium|pro|creator|creators|artists|mobile|go|signin|logout|login|signup|connect|apps|charts|player|oembed)\//;
+// Second parts that are an artist's tabs, not a track.
+const NOT_TRACK = /^\/[^/]+\/(sets|likes|reposts|tracks|albums|popular-tracks|followers|following|comments|spotlight|toptracks)\/?$/;
+const TRACK_PATH = /^\/[^/]+\/[^/]+(\/s-[A-Za-z0-9]+)?\/?$/;
+const isTrackPath = (p) => TRACK_PATH.test(p) && !NOT_ARTIST.test(p) && !NOT_TRACK.test(p);
+const bigArt = (u) => (u || '').replace(/-(large|t\d+x\d+)\./, '-t500x500.');
+const noSecret = (u) => (u || '').split(/[?#]/)[0].replace(/\/s-[A-Za-z0-9]+\/?$/, '').replace(/\/$/, '');
+
+// SoundCloud's newer track page lives in an iframe (soundcloud.com/n/...) on the same site.
+function webiDoc() {
+  const f = [...document.querySelectorAll('iframe')].find((i) => /\/n\//.test(i.src) && !host.contains(i));
+  try {
+    return f?.contentDocument || null;
+  } catch {
+    return null;
+  }
+}
+// One of the page's buttons for this track: the older page's own, or the newer page's by its label.
+const TRACK_BTN = {
+  play: ['.fullListenHero .sc-button-play, .soundTitle__playButtonHero .sc-button-play', null],
+  like: ['.l-listen-engagement .sc-button-like, .soundActions .sc-button-like', /^(un)?like$|^liked$/i],
+  repost: ['.l-listen-engagement .sc-button-repost, .soundActions .sc-button-repost', /^(repost|reposted|unrepost)$/i],
+  copy: ['.l-listen-engagement .sc-button-copylink, .soundActions .sc-button-copylink', /^copy link$/i],
+  queue: ['.l-listen-engagement .sc-button-queue, .soundActions .sc-button-queue', /next up/i],
+  follow: ['.l-about-left .sc-button-follow, .userBadge .sc-button-follow', /^(follow|following|unfollow)$/i],
+};
+function trackBtn(kind) {
+  const [sel, label] = TRACK_BTN[kind];
+  const own = document.querySelector(sel);
+  if (own) return own;
+  const d = label && webiDoc();
+  return d ? [...d.querySelectorAll('button')].find((b) => label.test(b.getAttribute('aria-label') || b.textContent.trim())) || null : null;
+}
+const isOn = (b) => !!b && (b.classList.contains('sc-button-selected') || b.getAttribute('aria-pressed') === 'true' || /^(unlike|liked|reposted|unrepost|following|unfollow)$/i.test(b.getAttribute('aria-label') || b.textContent.trim()));
+
+// A compact track or playlist (the related tracks and "in albums/playlists" lists).
+function readBadge(b) {
+  const a = b.querySelector('.soundTitle__title');
+  const u = b.querySelector('.soundTitle__username');
+  return { href: hrefOf(a), title: txt(a), sub: txt(u), subHref: hrefOf(u), art: artOf(b), playable: !!b.querySelector('.sc-button-play') };
+}
+
+// Old descriptions can hold HTML (links, &nbsp;); show them as the text they read as.
+const plainText = (s) => {
+  const t = String(s || '');
+  if (!/<[a-z!/]|&[a-z#0-9]+;/i.test(t)) return t.trim();
+  const d = new DOMParser().parseFromString(t.replace(/<br\s*\/?>/gi, '\n'), 'text/html');
+  return (d.body.textContent || '').trim();
+};
+function readTrack() {
+  const path = location.pathname.replace(/\/$/, '');
+  const details = scDetails();
+  const a = details.get(path) || details.get(noSecret(path));
+  if (!a || a.kind !== 'track') {
+    // The newer page is up but SoundCloud's model isn't here: give up sooner than usual.
+    if (webiDoc()?.querySelector('main')) quickGiveUp = true;
+    return null;
+  }
+  // Right after a click SoundCloud's page can still be the previous one: only read its comments
+  // and lists once its header shows this track.
+  const hero = document.querySelector('.fullListenHero .soundTitle__title');
+  const fresh = !!hero && txt(hero) === txt({ textContent: a.title });
+  const u = a.user || {};
+  const tags = [];
+  if (a.genre) tags.push(a.genre.trim());
+  for (const m of (a.tag_list || '').matchAll(/"([^"]+)"|(\S+)/g)) tags.push((m[1] || m[2]).trim());
+  const comments = (fresh ? [...document.querySelectorAll('.commentsList__item')] : []).map((li, i) => ({
+    i,
+    user: txt(li.querySelector('.commentItem__usernameLink')),
+    href: hrefOf(li.querySelector('.commentItem__usernameLink')),
+    avatar: artOf(li.querySelector('.commentItem__avatar')),
+    at: txt(li.querySelector('.commentItem__timestampLink')),
+    when: txt(li.querySelector('.commentItem__createdAt [aria-hidden]')),
+    body: txt(li.querySelector('.commentItem__body')),
+  })).filter((c) => c.user && c.body);
+  const badges = (sel) => (fresh ? [...document.querySelectorAll(`${sel} .soundBadge`)] : []).map(readBadge).filter((x) => x.href && x.title);
+  return {
+    kind: 'track',
+    href: path,
+    url: noSecret(a.permalink_url),
+    title: a.title || '',
+    art: bigArt(a.artwork_url || u.avatar_url),
+    artist: { name: u.username || '', href: (u.permalink_url || '').replace(/^https?:\/\/[^/]+/, ''), avatar: (u.avatar_url || '').replace(/-large\./, '-t200x200.'), verified: !!u.verified, followers: num(u.followers_count) },
+    date: a.display_date || a.release_date || a.created_at || '',
+    dur: num(a.full_duration || a.duration),
+    plays: num(a.playback_count),
+    likes: num(a.likes_count),
+    reposts: num(a.reposts_count),
+    commentCount: num(a.comment_count),
+    commentable: a.commentable !== false,
+    description: plainText(a.description),
+    tags: [...new Set(tags.filter(Boolean))].slice(0, 8),
+    wave: a.waveform_url || '',
+    liked: isOn(trackBtn('like')),
+    reposted: isOn(trackBtn('repost')),
+    following: isOn(trackBtn('follow')),
+    comments,
+    commentsHere: fresh ? !!document.querySelector('.commentsList, .commentForm') : !webiDoc(),
+    related: badges('.relatedSoundsModule'),
+    inSets: badges('.soundInSetsModule'),
+  };
+}
+
+// ---- someone's profile (/artist, and its tabs: /artist/tracks, /artist/sets...)
+// The person comes from SoundCloud's user model; their tracks, playlists and the sidebar from
+// SoundCloud's page under ours.
+const PROFILE_TABS = 'popular-tracks|tracks|albums|sets|reposts';
+const PROFILE_PATH = new RegExp(`^/([^/]+)(/(${PROFILE_TABS}))?/?$`);
+// Single-word addresses that are SoundCloud's own pages, not people.
+const NOT_PERSON = /^\/(you|discover|stream|feed|upload|search|settings|messages|notifications|charts|logout|signin|signup|login|terms-of-use|pages|jobs|premium|pro|people|stations|mobile|go|artists|creators|imprint|popular|tags|n|charts|for-artists|next|gift|apps|connect)(\/|$)/i;
+const isProfilePath = (p) => PROFILE_PATH.test(p) && !NOT_PERSON.test(p);
+
+// Has this SoundCloud account linked a nymori profile? (asked once per person, then remembered)
+const nymoriOf = new Map(); // SoundCloud user id -> undefined (asking) | null (no) | { id, name, avatar }
+function nymoriFor(scId) {
+  // Signed out of nymori, the request just fails and there's no button.
+  if (!scId || !api.social) return null;
+  const key = String(scId);
+  if (!nymoriOf.has(key)) {
+    nymoriOf.set(key, undefined);
+    api.social.call('scLookup', key).then(
+      (p) => nymoriOf.set(key, p && p.id ? { id: String(p.id), name: String(p.name || ''), avatar: String(p.avatar || '') } : null),
+      () => nymoriOf.set(key, null)
+    );
+  }
+  return nymoriOf.get(key) || null;
+}
+api.on('account', () => nymoriOf.clear());
+
+function readProfile() {
+  const m = PROFILE_PATH.exec(location.pathname);
+  const header = document.querySelector('.profileHeader');
+  const main = document.querySelector('.userMain');
+  if (!m || !header || !main) return null;
+  const details = scDetails();
+  const u = details.get(`/${m[1]}`) || details.get(`/${m[1].toLowerCase()}`);
+  if (!u || u.kind !== 'user') return null;
+  // Right after a click SoundCloud's page can still be the previous person's.
+  if (txt(header.querySelector('.profileHeaderInfo__userName')).indexOf(txt({ textContent: u.username })) < 0) return null;
+  const base = `/${u.permalink || m[1]}`;
+  const items = [...main.querySelectorAll('.soundList__item .sound')].map((sound) => {
+    const titleA = sound.querySelector('.soundTitle__title');
+    const userA = sound.querySelector('.soundTitle__username');
+    const label = sound.getAttribute('aria-label') || '';
+    const href = hrefOf(titleA);
+    const model = details.get(href.split('?')[0]);
+    // The model knows best what it is (the page's label calls albums playlists).
+    const kind = model
+      ? model.kind === 'track' ? 'Track' : model.is_album || /^(album|ep|single|compilation)$/.test(model.set_type || '') ? 'Album' : 'Playlist'
+      : sound.classList.contains('track') || /^track/i.test(label) ? 'Track' : /^album/i.test(label) ? 'Album' : 'Playlist';
+    return {
+      href,
+      title: txt(titleA),
+      sub: txt(sound.querySelector('.soundTitle__usernameText')),
+      subHref: hrefOf(userA),
+      art: artOf(sound.querySelector('.sound__artwork')),
+      kind,
+      when: txt(sound.querySelector('.soundTitle__uploadTime time span[aria-hidden]')),
+      playable: !!sound.querySelector('.sc-button-play'),
+      ...detailsOf(model),
+    };
+  }).filter((i) => i.href && i.title);
+  // Nothing yet: still loading, or truly empty.
+  if (!items.length && main.querySelector('.sc-loading, .loading, .soundList__placeholder')) return null;
+  const tabs = [...document.querySelectorAll('.userInfoBar__tabs a')].map((a) => ({ label: txt(a), href: hrefOf(a) })).filter((t) => t.href && t.label);
+  const follow = document.querySelector('.userInfoBar .sc-button-follow, .profileHeader .sc-button-follow');
+  const people = (sel) =>
+    [...document.querySelectorAll(`${sel} .userBadge`)].map((b) => {
+      const a = b.querySelector('.userBadge__usernameLink');
+      return { href: hrefOf(a), title: txt(a), art: artOf(b), round: true, verified: b.classList.contains('m-verified'), sub: b.querySelector('.sc-ministats-item[title*="follower"]')?.getAttribute('title') || '' };
+    }).filter((p) => p.href && p.title);
+  const place = [u.city, u.country_code && new Intl.DisplayNames(['en'], { type: 'region' }).of(u.country_code)].filter(Boolean).join(', ');
+  return {
+    kind: 'profile',
+    base,
+    tab: m[3] || '',
+    name: u.username || m[1],
+    fullName: (u.full_name || '').trim(),
+    avatar: (u.avatar_url || '').replace(/-large\./, '-t500x500.'),
+    banner: u.visuals?.visuals?.[0]?.visual_url || '',
+    verified: !!u.verified,
+    place,
+    followers: num(u.followers_count),
+    following: num(u.followings_count),
+    tracks: num(u.track_count),
+    bio: plainText(u.description),
+    links: [...document.querySelectorAll('.web-profiles a')].map((a, i) => ({ label: txt(a), i })).filter((l) => l.label),
+    tabs,
+    items,
+    canFollow: !!follow,
+    following_: isOn(follow),
+    fans: people('.relatedArtistsModule'),
+    nymori: nymoriFor(u.id),
+  };
+}
+
 const ROUTES = [
   { match: /^\/(discover)?\/?$/, read: readHome },
   { match: /^\/search(\/(sounds|people|albums|sets))?\/?$/, read: readSearch },
@@ -215,6 +420,8 @@ const ROUTES = [
   { match: /^\/you\/likes\/?$/, read: () => readCategory('likes') },
   { match: /^\/you\/sets\/?$/, read: () => readCategory('sets') },
   { match: /^\/you\/albums\/?$/, read: () => readCategory('albums') },
+  { match: { test: isProfilePath }, read: readProfile },
+  { match: { test: isTrackPath }, read: readTrack },
 ];
 
 // ---- doing things on SoundCloud's page
@@ -223,7 +430,7 @@ const ROUTES = [
 function scItem(href) {
   for (const a of document.querySelectorAll(`a[href="${CSS.escape(href)}"]`)) {
     if (host.contains(a)) continue;
-    const item = a.closest('.playableTile, .sound, .searchList__item, .userItem');
+    const item = a.closest('.playableTile, .sound, .searchList__item, .userItem, .soundBadge');
     if (item) return item;
   }
   return null;
@@ -569,7 +776,399 @@ function emptyState(c) {
   return el('div', 'empty', el('span', 'empty-ic', icon(c.icon)), el('p', '', text));
 }
 
+// ---- a track's page
+
+// The waveform: SoundCloud's own outline of the track (a list of heights), drawn as bars.
+const WAVE_BARS = 160;
+const waves = new Map(); // waveform url -> heights 0..1 (or a promise while loading)
+function waveFor(url) {
+  if (!url || !/^https:\/\/wave\.sndcdn\.com\//.test(url)) return null;
+  const have = waves.get(url);
+  if (Array.isArray(have)) return have;
+  if (!have) {
+    waves.set(
+      url,
+      fetch(url)
+        .then((r) => r.json())
+        .then((w) => {
+          const s = w.samples || [];
+          const max = w.height || Math.max(1, ...s);
+          const bars = Array.from({ length: WAVE_BARS }, (_, i) => {
+            const part = s.slice(Math.floor((i * s.length) / WAVE_BARS), Math.floor(((i + 1) * s.length) / WAVE_BARS));
+            return part.length ? Math.max(...part) / max : 0;
+          });
+          waves.set(url, bars);
+          for (const n of view.querySelectorAll('.wave')) if (n.dataset.url === url) fillWave(n, bars);
+        })
+        .catch(() => waves.delete(url))
+    );
+  }
+  return null;
+}
+function waveSvg(bars) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${WAVE_BARS * 4} 100`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', bars.map((h, i) => {
+    const bh = Math.max(3, h * 100);
+    return `M${i * 4} ${100 - bh}h3v${bh}h-3z`;
+  }).join(''));
+  svg.appendChild(p);
+  return svg;
+}
+function fillWave(box, bars) {
+  box.querySelector('.wave-base').replaceChildren(waveSvg(bars));
+  box.querySelector('.wave-done').replaceChildren(waveSvg(bars));
+  box.classList.add('ready');
+}
+
+// Is this page's track the one in the player?
+const isCurrent = (m) => {
+  const s = api.state();
+  return !!s?.url && noSecret(s.url) === m.url;
+};
+function startTrack(m) {
+  if (isCurrent(m)) return api.cmd('toggle');
+  const b = trackBtn('play');
+  if (b) b.click();
+  else {
+    // The newer page's play button has no label; the player's own row for this track works too.
+    const own = scItem(m.href);
+    own?.querySelector('.sc-button-play')?.click();
+  }
+}
+// Click on the waveform: jump there (starting the track first if another one is playing).
+function seekTrack(m, f) {
+  if (isCurrent(m)) return api.cmd('seek', f);
+  startTrack(m);
+  const until = Date.now() + 4000;
+  const wait = setInterval(() => {
+    if (isCurrent(m) && api.state()?.duration) {
+      clearInterval(wait);
+      api.cmd('seek', f);
+    } else if (Date.now() > until) clearInterval(wait);
+  }, 150);
+}
+
+const dateFmt = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateOf = (s) => {
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? '' : dateFmt.format(d);
+};
+function actBtn(ic, label, on, onClick) {
+  const b = el('button', `t-act ${on ? 'is-on' : ''}`.trim(), icon(ic), el('span', '', label));
+  b.type = 'button';
+  b.title = label;
+  b.setAttribute('aria-pressed', String(!!on));
+  b.addEventListener('click', onClick);
+  return b;
+}
+const press = (kind) => () => {
+  trackBtn(kind)?.click();
+  setTimeout(update, 250);
+};
+
+function trackHero(m) {
+  const hero = el('header', 't-hero');
+  if (m.art) hero.style.setProperty('--art', `url("${m.art.replace(/["\\]/g, '')}")`);
+  const art = artBox({ art: m.art, title: m.title }, 't-art');
+  const play = el('button', 'hero-play t-play', icon(PLAY), el('span', '', 'Play'));
+  play.type = 'button';
+  play.addEventListener('click', () => {
+    startTrack(m);
+    setTimeout(paintTrack, 300);
+  });
+  const artist = el('a', 't-artist', m.artist.name);
+  if (m.artist.verified) artist.appendChild(icon(VERIFIED));
+  artist.addEventListener('click', () => go(m.artist.href));
+  const meta = [dateOf(m.date), clock(m.dur)].filter(Boolean).join(' · ');
+  const stats = el(
+    'div',
+    't-stats',
+    stat('play', m.plays, 'plays'),
+    stat('heart', m.likes, 'likes'),
+    stat('repeat', m.reposts, 'reposts'),
+    stat('M4 4h16v12H6l-2 2zm2 2v8h12V6z', m.commentCount, 'comments')
+  );
+  const escape = el('button', 'sc-toggle', 'SoundCloud’s version');
+  escape.type = 'button';
+  escape.title = 'Show SoundCloud’s own page instead';
+  escape.addEventListener('click', () => {
+    scOwnFor = location.href;
+    update();
+  });
+  const actions = el(
+    'div',
+    't-actions',
+    play,
+    actBtn(m.liked ? 'heart' : 'heartLine', m.liked ? 'Liked' : 'Like', m.liked, press('like')),
+    actBtn('repeat', m.reposted ? 'Reposted' : 'Repost', m.reposted, press('repost')),
+    actBtn('queue', 'Next up', false, press('queue')),
+    actBtn('M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0M8.5 20a4.5 4.5 0 0 1-3.2-7.7l2.1-2.1 1.4 1.4-2.1 2.1a2.5 2.5 0 0 0 3.5 3.5l2.1-2.1 1.4 1.4-2.1 2.1A4.5 4.5 0 0 1 8.5 20m8-5.8-1.4-1.4 2.1-2.1a2.5 2.5 0 0 0-3.5-3.5l-2.1 2.1-1.4-1.4 2.1-2.1a4.5 4.5 0 0 1 6.4 6.4z', 'Copy link', false, press('copy')),
+    escape
+  );
+  hero.append(
+    el('div', 't-bg'),
+    el('div', 't-top', art, el('div', 't-text', el('span', 'hero-eyebrow', 'Track'), el('h1', '', m.title), artist, meta ? el('p', 'v-sub', meta) : null, stats)),
+    trackWave(m),
+    actions
+  );
+  return hero;
+}
+
+function trackWave(m) {
+  const box = el('div', 'wave', el('div', 'wave-base'), el('div', 'wave-done'), el('span', 'wave-time'));
+  box.dataset.url = m.wave;
+  box.title = 'Jump to this point';
+  const bars = waveFor(m.wave);
+  if (bars) fillWave(box, bars);
+  box.addEventListener('click', (e) => {
+    const r = box.getBoundingClientRect();
+    seekTrack(m, (e.clientX - r.left) / r.width);
+    setTimeout(paintTrack, 300);
+  });
+  return box;
+}
+
+function artistCard(m) {
+  const a = m.artist;
+  const card = el('div', 't-card t-artist-card');
+  const pic = artBox({ art: a.avatar, title: a.name, round: true }, 't-avatar');
+  const name = el('div', 'ttl', a.name);
+  if (a.verified) name.appendChild(icon(VERIFIED));
+  const follow = el('button', `t-follow ${m.following ? 'is-on' : ''}`.trim(), m.following ? 'Following' : 'Follow');
+  follow.type = 'button';
+  follow.addEventListener('click', (e) => {
+    e.stopPropagation();
+    press('follow')();
+  });
+  card.append(pic, el('div', 'info', name, el('span', 'sub', a.followers === undefined ? '' : `${count(a.followers)} followers`)), trackBtn('follow') ? follow : null);
+  card.addEventListener('click', () => go(a.href));
+  return card;
+}
+
+function commentRow(c) {
+  const r = el('div', 't-comment');
+  const pic = artBox({ art: c.avatar, title: c.user, round: true }, 't-cav');
+  const who = el('a', 't-cuser', c.user);
+  who.addEventListener('click', () => go(c.href));
+  const head = el('div', 't-chead', who);
+  if (c.at) {
+    const at = el('button', 't-cat', c.at);
+    at.type = 'button';
+    at.title = `Play from ${c.at}`;
+    at.addEventListener('click', () => {
+      document.querySelectorAll('.commentsList__item')[c.i]?.querySelector('.commentItem__timestampLink')?.click();
+      setTimeout(paintTrack, 300);
+    });
+    head.append(el('span', 't-cdot', 'at'), at);
+  }
+  if (c.when) head.append(el('span', 't-cwhen', c.when));
+  r.append(pic, el('div', 't-cbody', head, el('p', '', c.body)));
+  return r;
+}
+
+function renderTrack(m) {
+  const left = el('div', 't-main');
+  if (m.description || m.tags.length) {
+    const about = el('section', 't-card t-about');
+    if (m.description) about.appendChild(el('p', 't-desc', m.description));
+    if (m.tags.length) {
+      const tags = el('div', 't-tags');
+      for (const t of m.tags) {
+        const b = el('button', 'chip', `#${t}`);
+        b.type = 'button';
+        b.addEventListener('click', () => go(`/tags/${encodeURIComponent(t.toLowerCase().replace(/\s+/g, '-'))}`));
+        tags.appendChild(b);
+      }
+      about.appendChild(tags);
+    }
+    left.appendChild(about);
+  }
+  const title = m.commentCount ? `${m.commentCount.toLocaleString()} ${m.commentCount === 1 ? 'comment' : 'comments'}` : 'Comments';
+  const list = el('div', 't-comments');
+  m.comments.forEach((c) => list.appendChild(keep(`cm|${JSON.stringify(c)}`, () => commentRow(c))));
+  if (!m.comments.length) list.appendChild(el('p', 'v-sub', !m.commentsHere && m.commentCount ? 'The comments are on SoundCloud’s version of this page.' : m.commentable ? (m.commentCount ? 'Loading comments…' : 'No comments yet.') : 'Comments are turned off for this track.'));
+  left.appendChild(el('section', 'shelf', el('div', 'shelf-head', el('h2', '', title)), list));
+
+  const side = el('aside', 't-side', artistCard(m));
+  if (m.related.length) {
+    const rows = el('div', 'rows');
+    m.related.forEach((r, i) => rows.appendChild(keep(`rel|${JSON.stringify(r)}`, () => sideRow(r))));
+    side.appendChild(el('section', 'shelf', el('div', 'shelf-head', el('h2', '', 'Related tracks')), rows));
+  }
+  if (m.inSets.length) {
+    const grid = el('div', 'grid t-sets');
+    m.inSets.forEach((s) => grid.appendChild(keep(`set|${JSON.stringify(s)}`, () => card(s))));
+    side.appendChild(el('section', 'shelf', el('div', 'shelf-head', el('h2', '', 'Appears in')), grid));
+  }
+  return [trackHero(m), el('div', 't-body', left, side)];
+}
+function sideRow(item) {
+  const r = el('div', 'row t-rel');
+  r.dataset.href = item.href;
+  const art = artBox(item, 'sm');
+  if (item.playable) art.appendChild(playBtn(item, 'sm'));
+  r.append(art, el('div', 'info', el('div', 'ttl', item.title), subLink(item)));
+  r.addEventListener('click', () => go(item.href));
+  return r;
+}
+
+// Where the track is: the played part of the waveform, and the play button. Every tick, no redraw.
+function paintTrack() {
+  const m = lastModel;
+  if (!m || m.kind !== 'track' || view.hidden) return;
+  const s = api.state();
+  const cur = isCurrent(m);
+  const f = cur && s.duration ? Math.max(0, Math.min(1, s.position / s.duration)) : 0;
+  for (const w of view.querySelectorAll('.wave')) {
+    w.style.setProperty('--done', `${(f * 100).toFixed(2)}%`);
+    w.classList.toggle('is-current', cur);
+    w.querySelector('.wave-time').textContent = cur ? `${clock(s.position * 1000) || '0:00'} / ${clock(s.duration * 1000)}` : clock(m.dur);
+  }
+  const play = view.querySelector('.t-play');
+  if (play) {
+    const on = cur && s.playing;
+    play.querySelector('svg path').setAttribute('d', on ? PAUSE : PLAY);
+    play.querySelector('span').textContent = on ? 'Pause' : cur ? 'Resume' : 'Play';
+  }
+}
+
+// ---- someone's profile
+
+function profileHero(m) {
+  const hero = el('header', 't-hero p-hero');
+  const bg = m.banner || m.avatar;
+  if (bg) hero.style.setProperty('--art', `url("${bg.replace(/["\\]/g, '')}")`);
+  if (m.banner) hero.classList.add('has-banner');
+  const pic = artBox({ art: m.avatar, title: m.name, round: true }, 'p-avatar');
+  const name = el('h1', '', m.name);
+  if (m.verified) name.appendChild(icon(VERIFIED));
+  const statLink = (n, label, href) => {
+    const a = el('a', 'p-stat', el('b', '', count(n)), ` ${label}`);
+    a.addEventListener('click', () => go(href));
+    return n === undefined ? null : a;
+  };
+  const actions = el('div', 't-actions');
+  if (m.canFollow) {
+    const f = el('button', `t-follow big ${m.following_ ? 'is-on' : ''}`.trim(), m.following_ ? 'Following' : 'Follow');
+    f.type = 'button';
+    f.addEventListener('click', () => {
+      document.querySelector('.userInfoBar .sc-button-follow, .profileHeader .sc-button-follow')?.click();
+      setTimeout(update, 250);
+    });
+    actions.appendChild(f);
+  }
+  if (m.nymori) {
+    // They linked their nymori profile (and proved this SoundCloud account is theirs).
+    const n = el('button', 't-act p-nymori', icon('user'), el('span', '', 'nymori profile'));
+    n.type = 'button';
+    n.title = `${m.nymori.name} on nymori`;
+    n.addEventListener('click', () => socialHooks.open?.({ page: 'profile', id: m.nymori.id }));
+    actions.appendChild(n);
+  }
+  const escape = el('button', 'sc-toggle', 'SoundCloud’s version');
+  escape.type = 'button';
+  escape.title = 'Show SoundCloud’s own page instead';
+  escape.addEventListener('click', () => {
+    scOwnFor = location.href;
+    update();
+  });
+  actions.appendChild(escape);
+  const subLine = [m.fullName && m.fullName !== m.name ? m.fullName : '', m.place].filter(Boolean).join(' · ');
+  hero.append(
+    el('div', 't-bg'),
+    el(
+      'div',
+      't-top',
+      pic,
+      el(
+        'div',
+        't-text',
+        el('span', 'hero-eyebrow', 'Profile'),
+        name,
+        subLine ? el('p', 'v-sub', subLine) : null,
+        el('div', 'p-stats', statLink(m.followers, 'followers', `${m.base}/followers`), statLink(m.following, 'following', `${m.base}/following`), statLink(m.tracks, m.tracks === 1 ? 'track' : 'tracks', `${m.base}/tracks`))
+      )
+    ),
+    actions
+  );
+  return hero;
+}
+
+// One of their tracks, playlists or albums.
+function profileRow(item, i) {
+  const r = el('div', 'row trow p-row');
+  r.dataset.href = item.href;
+  const art = artBox(item, 'sm');
+  if (item.playable) art.appendChild(playBtn(item, 'sm'));
+  const sub = item.subHref && item.sub ? subLink(item) : el('span', 'sub', item.when || '');
+  const kind = item.kind === 'Track' ? (item.genre ? el('span', 'tag', item.genre) : el('span', 'tag empty-tag')) : el('span', `kind k-${item.kind.toLowerCase()}`, item.kind);
+  r.append(
+    el('span', 'num', String(i + 1)),
+    art,
+    el('div', 'info', el('div', 'ttl', item.title), sub),
+    kind,
+    item.kind === 'Track' ? stat('play', item.plays, 'plays') : el('span', 'stat', item.tracks === undefined ? '' : `${item.tracks} ${item.tracks === 1 ? 'track' : 'tracks'}`),
+    stat('heart', item.likes, 'likes'),
+    el('span', 'dur', clock(item.dur))
+  );
+  r.addEventListener('click', () => go(item.href));
+  return r;
+}
+
+function renderProfile(m) {
+  const out = [profileHero(m)];
+  if (m.tabs.length) {
+    const chips = el('div', 'chips p-tabs');
+    for (const t of m.tabs) {
+      const here = t.href.replace(/\/$/, '').toLowerCase() === location.pathname.replace(/\/$/, '').toLowerCase();
+      const c = el('button', `chip ${here ? 'is-on' : ''}`.trim(), t.label);
+      c.type = 'button';
+      c.addEventListener('click', () => go(t.href));
+      chips.appendChild(c);
+    }
+    out.push(chips);
+  }
+  const list = el('div', 'rows');
+  m.items.forEach((item, i) => list.appendChild(keep(`p|${i}|${JSON.stringify(item)}`, () => profileRow(item, i))));
+  if (!m.items.length) list.appendChild(el('p', 'v-sub no-match', 'Nothing here yet.'));
+  const side = el('aside', 't-side');
+  if (m.bio || m.links.length) {
+    const about = el('section', 't-card t-about');
+    if (m.bio) about.appendChild(el('p', 't-desc', m.bio));
+    if (m.links.length) {
+      const links = el('div', 't-tags');
+      for (const l of m.links) {
+        const b = el('button', 'chip', l.label);
+        b.type = 'button';
+        // SoundCloud's own link opens it (in your browser).
+        b.addEventListener('click', () => document.querySelectorAll('.web-profiles a')[l.i]?.click());
+        links.appendChild(b);
+      }
+      about.appendChild(links);
+    }
+    side.appendChild(about);
+  }
+  if (m.fans.length) {
+    const rows = el('div', 'rows');
+    for (const p of m.fans) {
+      const r = el('div', 'row t-rel');
+      const art = artBox(p, 'sm');
+      r.append(art, el('div', 'info', el('div', 'ttl', p.title), el('span', 'sub', p.sub)));
+      r.addEventListener('click', () => go(p.href));
+      rows.appendChild(keep(`fan|${JSON.stringify(p)}`, () => r));
+    }
+    side.appendChild(el('section', 'shelf', el('div', 'shelf-head', el('h2', '', 'Fans also like')), rows));
+  }
+  out.push(el('div', 't-body', el('div', 't-main', list), side));
+  return out;
+}
+
 const RENDER = {
+  track: renderTrack,
+  profile: renderProfile,
   home(m) {
     return [header(greeting(), 'Fresh picks from SoundCloud, for you.'), ...m.sections.map(shelf)];
   },
@@ -661,6 +1260,8 @@ let lastJson = '';
 let lastModel = null; // what the current drawing shows
 const LOADING = '\0loading'; // lastKey while the loading placeholder shows
 const LOAD_WAIT = 8000; // how long a page of ours may take before SoundCloud's own page shows
+const QUICK_WAIT = 2500; // ...when it already looks like it can't be read (quickGiveUp)
+let quickGiveUp = false; // set by a reader while reading
 let waitKey = '';
 let waitSince = 0;
 
@@ -681,6 +1282,7 @@ function update() {
   const off = !!why;
   view.dataset.showing = why || 'cloudwave';
   let model = null;
+  quickGiveUp = false;
   if (!off) {
     try {
       model = r.read();
@@ -697,7 +1299,7 @@ function update() {
         waitKey = key;
         waitSince = Date.now();
       }
-      if (Date.now() - waitSince < LOAD_WAIT) {
+      if (Date.now() - waitSince < (quickGiveUp ? QUICK_WAIT : LOAD_WAIT)) {
         showLoading();
         return;
       }
@@ -715,6 +1317,7 @@ function update() {
   lastJson = json;
   lastModel = model;
   paintPlaying();
+  paintTrack();
   if (json.includes('"art":""')) warmImages(key); // pictures SoundCloud hasn't loaded yet
 }
 setInterval(update, 400);
@@ -726,6 +1329,24 @@ setInterval(() => {
   seenHref = location.href;
   update();
 }, 50);
+// And as SoundCloud changes the address, before it draws the new page: so its page never shows
+// for a moment before ours (or our loading placeholder) covers it.
+for (const k of ['pushState', 'replaceState']) {
+  const orig = history[k];
+  history[k] = function (...args) {
+    const r = orig.apply(this, args);
+    if (location.href !== seenHref) {
+      seenHref = location.href;
+      try {
+        update();
+      } catch (e) {
+        console.error('[cloudwave] update failed', e);
+      }
+    }
+    return r;
+  };
+}
+addEventListener('popstate', () => setTimeout(update));
 
 function showLoading() {
   if (lastKey !== LOADING) {
@@ -774,6 +1395,7 @@ noScrollbar.textContent = 'html{scrollbar-width:none!important}html::-webkit-scr
 function pageScrollbar() {
   const hide = app.dataset.layout !== 'classic' &&
     (app.classList.contains('full-open') || app.classList.contains('social-open') || !view.hidden || !!pageState.active);
+  barCover.hidden = !(app.dataset.layout !== 'classic' && (app.classList.contains('social-open') || !view.hidden || !!pageState.active));
   if (hide && !noScrollbar.isConnected) (document.head || document.documentElement).appendChild(noScrollbar);
   else if (!hide && noScrollbar.isConnected) noScrollbar.remove();
 }

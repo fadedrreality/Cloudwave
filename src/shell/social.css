@@ -188,3 +188,11 @@
   .sav.xl { width: 96px; height: 96px; }
   .pnames h1 { font-size: 24px; }
 }
+
+/* editor: linked SoundCloud account */
+.sclink { display: flex; flex-direction: column; gap: 12px; }
+.sclink p { margin: 0; line-height: 1.5; }
+.sclink .sacts { flex-wrap: wrap; }
+.sclink .sinput { flex: 1 1 220px; height: 38px; padding: 0 14px; border-radius: 999px; background: var(--sf2); border: 1px solid var(--bd); }
+.sclink .sinput:focus { border-color: var(--ac); }
+.sccode { align-self: flex-start; padding: 10px 16px; border-radius: 12px; background: var(--sf2); border: 1px dashed var(--ac); font: 700 18px/1 ui-monospace, Consolas, monospace; letter-spacing: .04em; user-select: all; }

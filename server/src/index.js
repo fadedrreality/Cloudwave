@@ -94,9 +94,10 @@ async function auth(request, env, { optional = false } = {}) {
   if (!m) return optional ? null : fail(401, 'Sign in first');
   const hash = hex(await sha256(m[1]));
   const row = await env.DB.prepare(
-    'SELECT s.created, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
+    // The session's own date (users has a `created` column too, which u.* would put over it).
+    'SELECT u.*, s.created AS session_created FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
   ).bind(hash).first();
-  if (!row || Date.now() - row.created > SESSION_TTL) return optional ? null : fail(401, 'Your session expired. Sign in again.');
+  if (!row || Date.now() - row.session_created > SESSION_TTL) return optional ? null : fail(401, 'Your session expired. Sign in again.');
   if (row.banned) fail(403, 'This account is banned from nymori online features');
   await env.DB.prepare('UPDATE sessions SET last_used = ? WHERE token_hash = ?').bind(Date.now(), hash).run();
   return { user: row, tokenHash: hash, admin: admins(env).has(row.id) };
@@ -438,6 +439,8 @@ async function getProfile(env, viewer, id) {
   const { n: friendCount } = await env.DB.prepare('SELECT COUNT(*) AS n FROM friends WHERE accepted = 1 AND (from_id = ?1 OR to_id = ?1)').bind(id).first();
   const s = settingsOut(r);
   const out = { ...publicUser(r, env), admin: undefined, relation: rel, friendCount, banner: s.banner, bannerArt: s.bannerArt, accent: s.accent };
+  const sc = await env.DB.prepare('SELECT permalink FROM sc_links WHERE user_id = ? AND verified = 1 AND shown = 1').bind(id).first();
+  if (sc) out.soundcloud = `https://soundcloud.com/${sc.permalink}`;
   const close = rel === 'self' || rel === 'friends';
   if (s.private && !close) return json({ ...out, private: true, limited: true });
   const { results: favorites } = await env.DB.prepare('SELECT url, title, artist, artwork FROM favorites WHERE user_id = ? ORDER BY pos').bind(id).all();
@@ -629,6 +632,112 @@ async function adminBan(request, env, id, ban) {
 
 // ---------------------------------------------------------------- router
 
+// ---------------------------------------------------------------- linked SoundCloud accounts
+// Someone can link their SoundCloud account to their nymori profile, so nymori shows a "nymori
+// profile" button on their SoundCloud page. To prove the account is theirs, they put a short code
+// in their SoundCloud bio; the server reads their public SoundCloud page and looks for it. After
+// that the code can come out of the bio again. Linking is opt-in and can be hidden or removed.
+
+const SC_CHECKS_PER_HOUR = 12;
+const SC_LOOKUPS_PER_HOUR = 600;
+const scPermalink = (v) => {
+  const s = String(v ?? '').trim().replace(/^https?:\/\/(www\.|m\.)?soundcloud\.com\//i, '').replace(/[/?#].*$/, '').toLowerCase();
+  return /^[a-z0-9_-]{1,80}$/.test(s) ? s : fail(400, 'That doesn’t look like a SoundCloud profile link');
+};
+
+function scLinkOut(r) {
+  if (!r) return { linked: false, pending: null };
+  return {
+    linked: !!r.verified,
+    permalink: r.permalink,
+    shown: r.shown !== 0,
+    pending: r.verified ? null : { permalink: r.permalink, code: r.code },
+  };
+}
+
+// The public SoundCloud page of `permalink`: its account id, name and bio (from the data the page carries).
+async function scProfile(permalink) {
+  let res;
+  try {
+    res = await fetch(`https://soundcloud.com/${permalink}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; nymori-verify/1.0)', Accept: 'text/html' },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    fail(502, 'Couldn’t reach SoundCloud. Try again in a bit.');
+  }
+  if (res.status === 404) fail(404, 'No SoundCloud profile at that address');
+  if (!res.ok || new URL(res.url).hostname !== 'soundcloud.com') fail(502, 'Couldn’t read that SoundCloud page. Try again in a bit.');
+  const html = (await res.text()).slice(0, 3_000_000);
+  const m = /window\.__sc_hydration\s*=\s*(\[[\s\S]*?\]);\s*<\/script>/.exec(html);
+  let user = null;
+  try {
+    user = JSON.parse(m[1]).find((h) => h.hydratable === 'user')?.data || null;
+  } catch {}
+  if (!user?.id) fail(502, 'Couldn’t read that SoundCloud page. Try again in a bit.');
+  return { id: String(user.id), permalink: String(user.permalink || permalink).toLowerCase(), description: String(user.description || '') };
+}
+
+async function scLinkState(request, env) {
+  const me = await auth(request, env);
+  return json(scLinkOut(await env.DB.prepare('SELECT * FROM sc_links WHERE user_id = ?').bind(me.user.id).first()));
+}
+
+// Step 1: which account, and the code to put in its bio.
+async function scLinkStart(request, env) {
+  const me = await auth(request, env);
+  const permalink = scPermalink((await body(request, 2048)).permalink);
+  const code = `nymori-${randomHex(3)}`;
+  await env.DB.prepare(
+    `INSERT INTO sc_links (user_id, sc_id, permalink, code, shown, verified, updated) VALUES (?1, NULL, ?2, ?3, 1, 0, ?4)
+     ON CONFLICT(user_id) DO UPDATE SET sc_id = NULL, permalink = ?2, code = ?3, verified = 0, updated = ?4`
+  ).bind(me.user.id, permalink, code, Date.now()).run();
+  return scLinkState(request, env);
+}
+
+// Step 2: is the code in the bio now?
+async function scLinkCheck(request, env) {
+  const me = await auth(request, env);
+  const row = await env.DB.prepare('SELECT * FROM sc_links WHERE user_id = ?').bind(me.user.id).first();
+  if (!row || row.verified || !row.code) return json(scLinkOut(row));
+  if (await limited(env, `sccheck:${me.user.id}`, SC_CHECKS_PER_HOUR, 3600 * 1000)) fail(429, 'Too many checks. Try again in a bit.');
+  const sc = await scProfile(row.permalink);
+  if (!sc.description.toLowerCase().includes(row.code.toLowerCase())) {
+    fail(400, `${row.code} isn’t in the bio of soundcloud.com/${sc.permalink} yet. SoundCloud can take a minute to show a new bio.`);
+  }
+  // Whoever proves it now owns it: an older link to the same account goes.
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sc_links WHERE sc_id = ? AND user_id != ?').bind(sc.id, me.user.id),
+    env.DB.prepare('UPDATE sc_links SET sc_id = ?, permalink = ?, code = NULL, verified = 1, updated = ? WHERE user_id = ?').bind(sc.id, sc.permalink, Date.now(), me.user.id),
+  ]);
+  return scLinkState(request, env);
+}
+
+async function scLinkShow(request, env) {
+  const me = await auth(request, env);
+  const { shown } = await body(request, 1024);
+  await env.DB.prepare('UPDATE sc_links SET shown = ?, updated = ? WHERE user_id = ?').bind(shown === false ? 0 : 1, Date.now(), me.user.id).run();
+  return scLinkState(request, env);
+}
+
+async function scUnlink(request, env) {
+  const me = await auth(request, env);
+  await env.DB.prepare('DELETE FROM sc_links WHERE user_id = ?').bind(me.user.id).run();
+  return json(scLinkOut(null));
+}
+
+// From a SoundCloud page: does this SoundCloud account have a nymori profile?
+async function scLookup(request, env, scId) {
+  if (!/^\d{1,20}$/.test(scId)) fail(404, 'No nymori profile');
+  const ip = hex(await sha256(request.headers.get('CF-Connecting-IP') || 'unknown')).slice(0, 16);
+  if (await limited(env, `sclookup:${ip}`, SC_LOOKUPS_PER_HOUR, 3600 * 1000)) fail(429, 'Too many lookups. Try again in a bit.');
+  const r = await env.DB.prepare(
+    'SELECT u.* FROM sc_links l JOIN users u ON u.id = l.user_id WHERE l.sc_id = ? AND l.verified = 1 AND l.shown = 1 AND u.banned = 0'
+  ).bind(scId).first();
+  if (!r) fail(404, 'No nymori profile');
+  return json({ ...publicUser(r, env), admin: undefined });
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   const p = url.pathname;
@@ -673,6 +782,14 @@ async function route(request, env) {
   if (M === 'POST' && p === '/me/presence') return setPresence(request, env);
   if (M === 'POST' && p === '/me/plays') return addPlay(request, env);
   if (M === 'GET' && p === '/users/search') return searchUsers(url, request, env);
+  if (p === '/me/soundcloud') {
+    if (M === 'GET') return scLinkState(request, env);
+    if (M === 'PUT') return scLinkShow(request, env);
+    if (M === 'DELETE') return scUnlink(request, env);
+  }
+  if (M === 'POST' && p === '/me/soundcloud/start') return scLinkStart(request, env);
+  if (M === 'POST' && p === '/me/soundcloud/check') return scLinkCheck(request, env);
+  if (M === 'GET' && (m = /^\/soundcloud\/users\/([^/]+)$/.exec(p))) return scLookup(request, env, m[1]);
   if ((m = /^\/profiles\/([^/]+)$/.exec(p)) && M === 'GET') {
     const me = await auth(request, env, { optional: true });
     return getProfile(env, me?.user.id || null, userId(m[1]));
