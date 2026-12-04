@@ -4,7 +4,9 @@
 
 A desktop SoundCloud app for Windows with themes, extensions and Discord status.
 
-Download the installer from [Releases](https://github.com/fadedrreality/nymori/releases/latest). It updates itself.
+[![Download nymori for Windows](https://img.shields.io/badge/Download-nymori%20for%20Windows-a78bfa?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/fadedrreality/nymori/releases/latest/download/nymori-Setup.exe)
+
+Always the latest version. After that it updates itself.
 
 ## Features
 
