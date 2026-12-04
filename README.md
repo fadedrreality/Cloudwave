@@ -8,43 +8,13 @@ Download the installer from [Releases](https://github.com/fadedrreality/Cloudwav
 
 - Themes and layouts, with a button to swap between Cloudwave's and SoundCloud's interface
 - Its own Home, Search and Library pages, with list or grid view
-- Equalizer, 1% volume steps, custom shortcuts
+- Equalizer, custom shortcuts
 - Extensions: lyrics, stats, speed & pitch, artist blocker, music videos and more
 - Discord "Listening to" status
 - Optional account (Discord sign-in) for backups, a profile and friends
 - Plays protected (DRM) tracks
 
 Not affiliated with SoundCloud.
-
-## Build it yourself
-
-```
-npm install
-npm start          # run
-npm run dist       # build the installer into dist/
-```
-
-Protected tracks need castlabs' Electron (already in package.json) and a VMP signature:
-
-```
-python -m pip install --upgrade castlabs-evs
-python -m castlabs_evs.account signup     # once
-npm run sign                              # after every Electron install/update
-```
-
-To release: bump the version in `package.json`, set `GH_TOKEN` in your terminal, run `npm run release`.
-
-## Project layout
-
-| Path | What it is |
-|---|---|
-| `src/main.js` | The window, settings, updates |
-| `src/preload-sc.js` | Runs in SoundCloud's page: reads the player, runs extensions |
-| `src/shell/` | The Dock/Float/Panel interface and Cloudwave's own pages |
-| `src/rpc.js` | Discord status |
-| `src/ui/` | Title bar and settings |
-| `themes/`, `extensions/`, `marketplace/` | Built-in themes and extensions |
-| `server/` | Account server (Cloudflare Worker) |
 
 Your SoundCloud login is kept encrypted with Windows (DPAPI), not in the plain cookie file.
 
