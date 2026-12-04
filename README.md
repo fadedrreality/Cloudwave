@@ -6,7 +6,7 @@ Download the installer from [Releases](https://github.com/fadedrreality/Cloudwav
 
 ## Features
 
-- Themes and layouts (Classic, Dock, Float, Panel)
+- Themes and layouts, with a button to swap between Cloudwave's and SoundCloud's interface
 - Its own Home, Search and Library pages, with list or grid view
 - Equalizer, 1% volume steps, custom shortcuts
 - Extensions: lyrics, stats, speed & pitch, artist blocker, music videos and more

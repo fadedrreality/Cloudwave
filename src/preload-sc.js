@@ -656,4 +656,5 @@ contextBridge.exposeInMainWorld('cloudwaveShell', {
   },
   nav: (action) => ['back', 'forward', 'reload'].includes(action) && ipcRenderer.send('nav', action),
   settings: () => ipcRenderer.send('settings:open'),
+  swapUi: () => ipcRenderer.send('ui:swap'),
 });
