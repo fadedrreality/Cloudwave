@@ -84,12 +84,73 @@ function readLibrary() {
   return { kind: 'library', cats };
 }
 
+// Tiles only show a title and an artist. SoundCloud's page already holds the rest (length, plays,
+// likes, genre...) in its track and playlist models, so read it from there: no extra requests.
+// These are SoundCloud's internals; if they change, the rows just show less.
+let scRequire = null;
+let scStores = null; // [track store, playlist store]
+let scStoresTried = 0;
+function modelStores() {
+  if (scStores) return scStores;
+  if (Date.now() - scStoresTried < 3000) return [];
+  scStoresTried = Date.now();
+  try {
+    if (!scRequire) {
+      const id = 'cloudwave-models';
+      window.webpackJsonp?.push([[id], { [id]: (m, e, r) => { scRequire = r; } }, [[id]]]);
+    }
+    const found = {};
+    for (const mod of Object.values(scRequire?.c || {})) {
+      const C = mod?.exports;
+      const t = typeof C === 'function' && C.prototype?.resource_type;
+      if ((t === 'sound' || t === 'playlist') && C.instances?._store) found[t] ||= C.instances._store;
+    }
+    if (found.sound && found.playlist) scStores = [found.sound, found.playlist];
+    return Object.values(found);
+  } catch {
+    return [];
+  }
+}
+function scDetails() {
+  const byPath = new Map();
+  for (const store of modelStores()) {
+    for (const m of Object.values(store)) {
+      const a = m?.attributes;
+      if (!a?.permalink_url) continue;
+      const path = a.permalink_url.replace(/^https?:\/\/[^/]+/, '');
+      byPath.set(path, a);
+      // Private items carry a secret-link token (/s-AbC123) that the page's links leave off.
+      const open = path.replace(/\/s-[A-Za-z0-9]+$/, '');
+      if (open !== path && !byPath.has(open)) byPath.set(open, a);
+    }
+  }
+  return byPath;
+}
+const num = (v) => (Number.isFinite(v) && v >= 0 ? v : undefined);
+function detailsOf(a) {
+  if (!a) return {};
+  return {
+    dur: num(a.full_duration || a.duration),
+    plays: num(a.playback_count),
+    likes: num(a.likes_count),
+    tracks: num(a.track_count),
+    genre: (a.genre || '').trim() || undefined,
+    year: /^\d{4}/.exec(a.release_date || a.display_date || a.created_at || '')?.[0],
+  };
+}
+
 // A full category page (/you/likes, /you/sets, /you/albums): one long list that SoundCloud
 // keeps loading as its page scrolls.
 function readCategory(id) {
   const section = document.querySelector('.collectionSection');
   if (!section) return null;
   const items = tilesIn(section);
+  const details = scDetails();
+  for (const it of items) {
+    const d = detailsOf(details.get(it.href.split('?')[0]));
+    if (!d.year) delete d.year;
+    Object.assign(it, d);
+  }
   // Albums: the release year follows the artist ("Name · 2025").
   if (id === 'albums') {
     for (const [i, t] of [...section.querySelectorAll('.playableTile')].entries()) {
@@ -330,15 +391,98 @@ function keep(key, make) {
   return make(); // the same thing twice on one page: the second one gets its own element
 }
 
-// A song in Liked songs: number, cover (play on hover), title and artist.
-function trackRow(item, i) {
+const clock = (ms) => {
+  if (!ms) return '';
+  const s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const mm = String(Math.floor((s % 3600) / 60));
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${mm.padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
+};
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const count = (n) => (n === undefined ? '' : compact.format(n));
+const stat = (ic, n, title) => {
+  const s = el('span', 'stat');
+  if (n !== undefined) {
+    s.append(icon(ic), count(n));
+    s.title = `${n.toLocaleString()} ${title}`;
+  }
+  return s;
+};
+
+// One line of a category's list: number, cover (play on hover), title and artist, then what
+// SoundCloud knows about it. Songs: genre, plays, likes, length. Playlists and albums: year,
+// number of tracks, likes, length.
+function listRow(item, i, songs) {
   const r = el('div', 'row trow');
   r.dataset.href = item.href;
   const art = artBox(item, 'sm');
   art.appendChild(playBtn(item, 'sm'));
-  r.append(el('span', 'num', String(i + 1)), art, el('div', 'info', el('div', 'ttl', item.title), subLink(item)));
+  const tag = songs ? item.genre : item.year;
+  r.append(
+    el('span', 'num', String(i + 1)),
+    art,
+    el('div', 'info', el('div', 'ttl', item.title), subLink(item)),
+    tag ? el('span', 'tag', tag) : el('span', 'tag empty-tag'),
+    songs ? stat('play', item.plays, 'plays') : el('span', 'stat', item.tracks === undefined ? '' : `${item.tracks} ${item.tracks === 1 ? 'track' : 'tracks'}`),
+    stat('heart', item.likes, 'likes'),
+    el('span', 'dur', clock(item.dur))
+  );
   r.addEventListener('click', () => go(item.href));
   return r;
+}
+function listHead(songs) {
+  return el(
+    'div',
+    'row trow rows-head',
+    el('span', 'num', '#'),
+    el('span'),
+    el('span', '', 'Title'),
+    el('span', 'tag', songs ? 'Genre' : 'Year'),
+    el('span', 'stat', songs ? 'Plays' : 'Tracks'),
+    el('span', 'stat', 'Likes'),
+    el('span', 'dur', icon('clock'))
+  );
+}
+// The same, as a card: plays and length (songs) or tracks and length under the artist.
+function gridCard(item, songs) {
+  const sub = item.year && !songs ? `${item.sub} · ${item.year}` : item.sub;
+  const c = card({ ...item, sub });
+  const bits = [songs ? (item.plays === undefined ? '' : `${count(item.plays)} plays`) : item.tracks === undefined ? '' : `${item.tracks} tracks`, clock(item.dur)].filter(Boolean);
+  if (bits.length) c.appendChild(el('div', 'card-meta', bits.join(' · ')));
+  return c;
+}
+
+// List or grid, remembered per category.
+const VIEW_KEY = 'cloudwave.libraryView';
+const views = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(VIEW_KEY)) || {};
+  } catch {
+    return {};
+  }
+})();
+const viewOf = (id) => views[id] || (id === 'likes' ? 'list' : 'grid');
+function viewToggle(id) {
+  const box = el('div', 'view-toggle');
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Show as');
+  for (const [mode, ic, label] of [['list', 'rows', 'List'], ['grid', 'grid', 'Grid']]) {
+    const b = el('button', `vt ${viewOf(id) === mode ? 'is-on' : ''}`.trim(), icon(ic));
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.setAttribute('aria-pressed', String(viewOf(id) === mode));
+    b.addEventListener('click', () => {
+      views[id] = mode;
+      try {
+        localStorage.setItem(VIEW_KEY, JSON.stringify(views));
+      } catch {}
+      redraw();
+    });
+    box.appendChild(b);
+  }
+  return box;
 }
 
 const catOf = (id) => CATEGORIES.find((c) => c.id === id);
@@ -396,7 +540,7 @@ function filterInput(page) {
   }
   return filterBox;
 }
-const matches = (item, q) => !q || `${item.title} ${item.sub}`.toLowerCase().includes(q);
+const matches = (item, q) => !q || `${item.title} ${item.sub} ${item.genre || ''}`.toLowerCase().includes(q);
 
 function catHero(c, m, shown) {
   const first = shown.find((i) => i.playable !== false);
@@ -444,19 +588,17 @@ const RENDER = {
     const c = catOf(m.id);
     const q = (filters.get(m.id) || '').trim().toLowerCase();
     const shown = m.items.filter((i) => matches(i, q));
-    const out = [catHero(c, m, shown), catChips(m.id)];
+    const out = [catHero(c, m, shown), el('div', 'cat-bar', catChips(m.id), viewToggle(m.id))];
     if (!m.items.length) return [...out, emptyState(c)];
     if (!shown.length) return [...out, el('p', 'v-sub no-match', `Nothing matches “${q}” in what’s loaded so far.`)];
-    if (m.id === 'likes') {
-      const list = el('div', 'rows');
-      shown.forEach((item, i) => list.appendChild(keep(`t|${i}|${JSON.stringify(item)}`, () => trackRow(item, i))));
+    const songs = m.id === 'likes';
+    if (viewOf(m.id) === 'list') {
+      const list = el('div', 'rows', listHead(songs));
+      shown.forEach((item, i) => list.appendChild(keep(`t|${i}|${JSON.stringify(item)}`, () => listRow(item, i, songs))));
       out.push(list);
     } else {
       const grid = el('div', 'grid');
-      for (const item of shown) {
-        const it = item.year ? { ...item, sub: `${item.sub} · ${item.year}` } : item;
-        grid.appendChild(keep(`c|${JSON.stringify(it)}`, () => card(it)));
-      }
+      for (const item of shown) grid.appendChild(keep(`c|${JSON.stringify(item)}`, () => gridCard(item, songs)));
       out.push(grid);
     }
     return out;

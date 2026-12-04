@@ -139,7 +139,10 @@ In the Dock, Float and Panel layouts, Home, Search and Library are drawn by Clou
 (`src/shell/views.js` + `views.css`, injected with the shell). The top bar keeps Home, Library
 and Friends; extension pages (Lyrics, Stats...) sit in its More menu. Library is three
 categories, Liked songs, Playlists and Albums, each with its own page (`/you/likes`,
-`/you/sets`, `/you/albums`) and a filter. SoundCloud's page for the same
+`/you/sets`, `/you/albums`), a filter and a list/grid switch (remembered per page). The list
+shows each track's genre, plays, likes and length, or a playlist's year, track count, likes and
+total length. These details come from the track and playlist models SoundCloud already holds in
+memory, so no extra requests are made; if they can't be found, the rows just show less. SoundCloud's page for the same
 address stays loaded underneath, hidden: Cloudwave reads what it shows (shelves, results,
 artwork), draws it its own way, and its play buttons press SoundCloud's, so playback, the queue
 and autoplay are SoundCloud's own. SoundCloud's page is kept scrolled in step with Cloudwave's,
