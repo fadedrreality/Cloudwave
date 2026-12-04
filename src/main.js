@@ -865,6 +865,22 @@ ipcMain.handle('theme:css', () => currentThemeCss());
 ipcMain.handle('rpc:status', () => rpc.status());
 
 ipcMain.handle('layout:get', () => ({ chosen: store.get('layout'), effective: currentLayout() }));
+
+// The swap button (title bar in Classic, top bar in the others): SoundCloud's interface <-> Cloudwave's.
+// Going to Classic remembers the layout you had, so swapping back restores it.
+ipcMain.on('ui:swap', async () => {
+  if (currentLayout() !== 'classic') {
+    store.set('uiSwapBack', store.get('layout'));
+    store.set('layout', 'classic');
+  } else {
+    const back = store.get('uiSwapBack');
+    const themeLayout = content.getTheme(store.get('theme'))?.layout;
+    const resolved = back === 'auto' ? themeLayout : back;
+    store.set('layout', resolved && resolved !== 'classic' && content.LAYOUTS.includes(resolved) ? back : 'float');
+  }
+  await applyLayout();
+  broadcastUi('settings:changed', store.get());
+});
 ipcMain.handle('themes:list', () =>
   content.listThemes().map(({ css, ...t }) => t) // the UI doesn't need the CSS itself
 );

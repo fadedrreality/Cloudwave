@@ -11,6 +11,16 @@
 .v-page.enter { animation: v-in .25s ease; }
 @keyframes v-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
+/* placeholder while SoundCloud loads the page underneath */
+.v-loading { animation: v-in .2s ease .15s both; }
+.sk { background: var(--sf2); border-radius: 10px; animation: sk-pulse 1.2s ease-in-out infinite; }
+.sk-title { width: 260px; height: 36px; margin: 6px 0 28px; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 22px; }
+.sk-art { aspect-ratio: 1; border-radius: 12px; margin-bottom: 10px; }
+.sk-line { height: 12px; margin-bottom: 7px; }
+.sk-line.short { width: 60%; }
+@keyframes sk-pulse { 50% { opacity: .5; } }
+
 /* header */
 .v-head { display: flex; align-items: flex-end; gap: 16px; margin: 6px 0 22px; }
 .v-titles { flex: 1; min-width: 0; }

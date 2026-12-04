@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const SEND = new Set([
   'win:minimize', 'win:maximize', 'win:close', 'nav', 'player:cmd', 'settings:open', 'open-external',
-  'auth:open', 'auth:browser', 'auth:help', 'page:open', 'update:install', 'shortcuts:recording', 'app:checkUpdates', 'app:showInstall', 'app:showData',
+  'auth:open', 'auth:browser', 'auth:help', 'page:open', 'update:install', 'shortcuts:recording', 'app:checkUpdates', 'app:showInstall', 'app:showData', 'ui:swap',
 ]);
 const INVOKE = new Set([
   'auth:setToken', 'auth:signOut', 'pages:get',

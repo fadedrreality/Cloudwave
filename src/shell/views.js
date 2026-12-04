@@ -659,6 +659,10 @@ let scOwnFor = ''; // address where you asked for SoundCloud's own page
 let lastKey = '';
 let lastJson = '';
 let lastModel = null; // what the current drawing shows
+const LOADING = '\0loading'; // lastKey while the loading placeholder shows
+const LOAD_WAIT = 8000; // how long a page of ours may take before SoundCloud's own page shows
+let waitKey = '';
+let waitSince = 0;
 
 // A SoundCloud dialog (sign in, add to playlist, cookie choices…) is on screen: get out of its way.
 function modalOpen() {
@@ -684,14 +688,27 @@ function update() {
       console.error('[cloudwave] reading the page failed', e);
     }
   }
+  const key = location.pathname + location.search;
   if (!model) {
+    // A page of ours that SoundCloud is still loading: show a placeholder rather than SoundCloud's
+    // page for a moment. If it still can't be read after a while, SoundCloud's page shows.
+    if (!off && lastKey !== key) {
+      if (waitKey !== key) {
+        waitKey = key;
+        waitSince = Date.now();
+      }
+      if (Date.now() - waitSince < LOAD_WAIT) {
+        showLoading();
+        return;
+      }
+    }
     view.hidden = true;
     document.documentElement.classList.remove('cw-own-page');
+    if (lastKey === LOADING) lastKey = '';
     return;
   }
   view.hidden = false;
   document.documentElement.classList.add('cw-own-page');
-  const key = location.pathname + location.search;
   const json = JSON.stringify(model);
   if (key !== lastKey || json !== lastJson) draw(model, key !== lastKey);
   lastKey = key;
@@ -701,6 +718,27 @@ function update() {
   if (json.includes('"art":""')) warmImages(key); // pictures SoundCloud hasn't loaded yet
 }
 setInterval(update, 400);
+setTimeout(update);
+// Catch a change of page right away instead of at the next 400 ms tick.
+let seenHref = location.href;
+setInterval(() => {
+  if (location.href === seenHref) return;
+  seenHref = location.href;
+  update();
+}, 50);
+
+function showLoading() {
+  if (lastKey !== LOADING) {
+    const cards = Array.from({ length: 12 }, () => el('div', 'sk-card', el('div', 'sk sk-art'), el('div', 'sk sk-line'), el('div', 'sk sk-line short')));
+    view.replaceChildren(el('div', 'v-page v-loading', el('div', 'sk sk-title'), el('div', 'sk-grid', ...cards)));
+    view.scrollTop = 0;
+    lastKey = LOADING; // so the real page counts as a new page when it arrives
+    lastJson = '';
+    lastModel = null;
+  }
+  view.hidden = false;
+  document.documentElement.classList.add('cw-own-page');
+}
 
 function draw(model, newPage) {
   const scroll = newPage ? 0 : view.scrollTop;
