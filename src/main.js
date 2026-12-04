@@ -198,8 +198,10 @@ const readShell = (f) => require('fs').readFileSync(path.join(SHELL_DIR, f), 'ut
 
 // The equalizer (src/shell/eq.js) runs in every layout; it hooks into SoundCloud's audio output.
 // preload-sc.js asks for it at document start (it must be in place before SoundCloud's scripts).
+// perf.js comes along: it slows SoundCloud's playback-position updates (see that file).
 const eqCode = () =>
-  `${readShell('eq.js')}
+  `${readShell('perf.js')}
+${readShell('eq.js')}
 window.__cwEq.set(${JSON.stringify(store.get('eq'))});
 //# sourceURL=cloudwave-shell://eq.js`;
 ipcMain.on('eq:boot', (e) => {
@@ -277,7 +279,10 @@ function setupSoundCloudView() {
     if (isMainFrame) return;
     const { webFrameMain } = require('electron');
     const frame = webFrameMain.fromId(processId, routingId);
-    if (frame && /^https:\/\/soundcloud\.com\/n\//.test(frame.url)) themeFrame(frame);
+    if (!frame || !/^https:\/\/soundcloud\.com\/n\//.test(frame.url)) return;
+    themeFrame(frame);
+    // It redraws its player on every screen refresh while music plays; perf.js slows that down.
+    frame.executeJavaScript(`${readShell('perf.js')}\n//# sourceURL=cloudwave-shell://perf.js`).catch(() => {});
   });
 
   if (DEV) {
