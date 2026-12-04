@@ -225,32 +225,116 @@ const isTrackPath = (p) => TRACK_PATH.test(p) && !NOT_ARTIST.test(p) && !NOT_TRA
 const bigArt = (u) => (u || '').replace(/-(large|t\d+x\d+)\./, '-t500x500.');
 const noSecret = (u) => (u || '').split(/[?#]/)[0].replace(/\/s-[A-Za-z0-9]+\/?$/, '').replace(/\/$/, '');
 
-// SoundCloud's newer track page lives in an iframe (soundcloud.com/n/...) on the same site.
+// SoundCloud's newer track page (signed in) lives in an iframe (soundcloud.com/n/...) on the same
+// site. Its frame keeps earlier pages too, hidden: only what's on screen belongs to this page.
+// Its buttons are labelled in your SoundCloud language, so they're found by their icons instead.
+function webiFrame() {
+  const want = `/n${location.pathname.replace(/\/$/, '')}`;
+  let any = null;
+  for (const f of document.querySelectorAll('iframe')) {
+    if (host.contains(f)) continue;
+    let p = '';
+    try {
+      p = f.contentWindow.location.pathname.replace(/\/$/, '');
+    } catch {
+      continue;
+    }
+    if (p === want) return f;
+    if (!any && p.startsWith('/n/')) any = f;
+  }
+  return any;
+}
 function webiDoc() {
-  const f = [...document.querySelectorAll('iframe')].find((i) => /\/n\//.test(i.src) && !host.contains(i));
   try {
-    return f?.contentDocument || null;
+    return webiFrame()?.contentDocument || null;
   } catch {
     return null;
   }
 }
-// One of the page's buttons for this track: the older page's own, or the newer page's by its label.
+// The newer page for exactly this address (not one it still holds from before).
+function webiHere() {
+  const f = webiFrame();
+  try {
+    return f && f.contentWindow.location.pathname.replace(/\/$/, '') === `/n${location.pathname.replace(/\/$/, '')}` ? f.contentDocument : null;
+  } catch {
+    return null;
+  }
+}
+let trackArtist = ''; // the artist of the track page being read ("/name")
+const onScreen = (n) => !!n && n.getClientRects().length > 0;
+const iconOf = (b) => b.querySelector('svg path')?.getAttribute('d') || '';
+// Icons of the newer page's track buttons (their first path), off and on.
+const WEBI_ICONS = {
+  play: ['m19.653 11.367', 'M6.5 4.25a.75'],
+  like: ['M21.25 9.9375', 'M7.88889 3C6.40208'],
+  repost: ['M19 4.25C19.4142'],
+  copy: ['M18.8058 5.0691'],
+};
+const WEBI_ON = { like: 'M7.88889 3C6.40208' };
+function webiBtn(kind) {
+  const d = webiHere();
+  const main = d?.querySelector('main');
+  if (!main) return null;
+  if (kind === 'follow') {
+    // The artist's card: the one on screen with a link to their followers; Follow is its first button.
+    const u = trackArtist;
+    const link = [...main.querySelectorAll('a[href$="/followers"]')].find((a) => onScreen(a) && (!u || new URL(a.href).pathname === `${u}/followers`));
+    let box = link;
+    while (box && box !== main && !box.querySelector('button.MuiButton-root')) box = box.parentElement;
+    return box && box !== main ? box.querySelector('button.MuiButton-root') : null;
+  }
+  const icons = WEBI_ICONS[kind];
+  if (!icons) return null;
+  return [...main.querySelectorAll('button')].find((b) => onScreen(b) && icons.some((p) => iconOf(b).startsWith(p))) || null;
+}
+// One of the page's buttons for this track: the older page's own, or the newer page's.
 const TRACK_BTN = {
-  play: ['.fullListenHero .sc-button-play, .soundTitle__playButtonHero .sc-button-play', null],
-  like: ['.l-listen-engagement .sc-button-like, .soundActions .sc-button-like', /^(un)?like$|^liked$/i],
-  repost: ['.l-listen-engagement .sc-button-repost, .soundActions .sc-button-repost', /^(repost|reposted|unrepost)$/i],
-  copy: ['.l-listen-engagement .sc-button-copylink, .soundActions .sc-button-copylink', /^copy link$/i],
-  queue: ['.l-listen-engagement .sc-button-queue, .soundActions .sc-button-queue', /next up/i],
-  follow: ['.l-about-left .sc-button-follow, .userBadge .sc-button-follow', /^(follow|following|unfollow)$/i],
+  play: '.fullListenHero .sc-button-play, .soundTitle__playButtonHero .sc-button-play',
+  like: '.l-listen-engagement .sc-button-like, .soundActions .sc-button-like',
+  repost: '.l-listen-engagement .sc-button-repost, .soundActions .sc-button-repost',
+  copy: '.l-listen-engagement .sc-button-copylink, .soundActions .sc-button-copylink',
+  queue: '.l-listen-engagement .sc-button-queue, .soundActions .sc-button-queue',
+  follow: '.l-about-left .sc-button-follow, .userBadge .sc-button-follow',
 };
 function trackBtn(kind) {
-  const [sel, label] = TRACK_BTN[kind];
-  const own = document.querySelector(sel);
-  if (own) return own;
-  const d = label && webiDoc();
-  return d ? [...d.querySelectorAll('button')].find((b) => label.test(b.getAttribute('aria-label') || b.textContent.trim())) || null : null;
+  return document.querySelector(TRACK_BTN[kind]) || webiBtn(kind);
 }
-const isOn = (b) => !!b && (b.classList.contains('sc-button-selected') || b.getAttribute('aria-pressed') === 'true' || /^(unlike|liked|reposted|unrepost|following|unfollow)$/i.test(b.getAttribute('aria-label') || b.textContent.trim()));
+const isOn = (b) => {
+  if (!b) return false;
+  if (b.classList.contains('sc-button-selected') || b.getAttribute('aria-pressed') === 'true') return true;
+  // Newer page: a filled heart; Follow turns from a filled button into an outlined one.
+  if (iconOf(b).startsWith(WEBI_ON.like)) return true;
+  if (b.classList.contains('MuiButton-root') && !b.querySelector('svg')) return !b.classList.contains('MuiButton-contained');
+  return false;
+};
+// The newer page's comments (on screen): avatar, name, the moment in the track, when, the text.
+function webiComments() {
+  const main = webiHere()?.querySelector('main');
+  if (!main) return null;
+  return [...main.querySelectorAll('li')]
+    .filter((li) => onScreen(li) && li.querySelector('img') && li.querySelector('p') && li.querySelector('[role=group]'))
+    .map((li, i) => {
+      const who = [...li.querySelectorAll('a')].find((a) => !a.querySelector('img') && txt(a));
+      const group = li.querySelector('[role=group]');
+      const hidden = [...group.querySelectorAll(':scope > span[aria-hidden]')];
+      return {
+        i,
+        webi: true,
+        user: txt(who),
+        href: who ? new URL(who.href).pathname : '',
+        avatar: (li.querySelector('img')?.src || '').replace(/-large\./, '-t50x50.'),
+        at: txt(group.querySelector('[role=button]')),
+        when: txt(hidden[hidden.length - 1]),
+        body: [...li.querySelectorAll('p')].map((p) => p.textContent.trim()).filter(Boolean).join('\n'),
+      };
+    })
+    .filter((c) => c.user && c.body);
+}
+function webiCommentAt(i) {
+  const main = webiHere()?.querySelector('main');
+  const li = main && [...main.querySelectorAll('li')].filter((l) => onScreen(l) && l.querySelector('img') && l.querySelector('p') && l.querySelector('[role=group]'))[i];
+  li?.querySelector('[role=group] [role=button]')?.click();
+}
 
 // A compact track or playlist (the related tracks and "in albums/playlists" lists).
 function readBadge(b) {
@@ -280,10 +364,12 @@ function readTrack() {
   const hero = document.querySelector('.fullListenHero .soundTitle__title');
   const fresh = !!hero && txt(hero) === txt({ textContent: a.title });
   const u = a.user || {};
+  trackArtist = (u.permalink_url || '').replace(/^https?:\/\/[^/]+/, '');
   const tags = [];
   if (a.genre) tags.push(a.genre.trim());
   for (const m of (a.tag_list || '').matchAll(/"([^"]+)"|(\S+)/g)) tags.push((m[1] || m[2]).trim());
-  const comments = (fresh ? [...document.querySelectorAll('.commentsList__item')] : []).map((li, i) => ({
+  const webiList = fresh ? null : webiComments();
+  const comments = webiList || (fresh ? [...document.querySelectorAll('.commentsList__item')] : []).map((li, i) => ({
     i,
     user: txt(li.querySelector('.commentItem__usernameLink')),
     href: hrefOf(li.querySelector('.commentItem__usernameLink')),
@@ -313,8 +399,10 @@ function readTrack() {
     liked: isOn(trackBtn('like')),
     reposted: isOn(trackBtn('repost')),
     following: isOn(trackBtn('follow')),
+    canFollow: !!trackBtn('follow'),
+    canQueue: !!trackBtn('queue'),
     comments,
-    commentsHere: fresh ? !!document.querySelector('.commentsList, .commentForm') : !webiDoc(),
+    commentsHere: fresh ? !!document.querySelector('.commentsList, .commentForm') : !!webiList || !webiDoc(),
     related: badges('.relatedSoundsModule'),
     inSets: badges('.soundInSetsModule'),
   };
@@ -904,7 +992,7 @@ function trackHero(m) {
     play,
     actBtn(m.liked ? 'heart' : 'heartLine', m.liked ? 'Liked' : 'Like', m.liked, press('like')),
     actBtn('repeat', m.reposted ? 'Reposted' : 'Repost', m.reposted, press('repost')),
-    actBtn('queue', 'Next up', false, press('queue')),
+    m.canQueue ? actBtn('queue', 'Next up', false, press('queue')) : null,
     actBtn('M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0M8.5 20a4.5 4.5 0 0 1-3.2-7.7l2.1-2.1 1.4 1.4-2.1 2.1a2.5 2.5 0 0 0 3.5 3.5l2.1-2.1 1.4 1.4-2.1 2.1A4.5 4.5 0 0 1 8.5 20m8-5.8-1.4-1.4 2.1-2.1a2.5 2.5 0 0 0-3.5-3.5l-2.1 2.1-1.4-1.4 2.1-2.1a4.5 4.5 0 0 1 6.4 6.4z', 'Copy link', false, press('copy')),
     escape
   );
@@ -943,7 +1031,7 @@ function artistCard(m) {
     e.stopPropagation();
     press('follow')();
   });
-  card.append(pic, el('div', 'info', name, el('span', 'sub', a.followers === undefined ? '' : `${count(a.followers)} followers`)), trackBtn('follow') ? follow : null);
+  card.append(pic, el('div', 'info', name, el('span', 'sub', a.followers === undefined ? '' : `${count(a.followers)} followers`)), m.canFollow ? follow : null);
   card.addEventListener('click', () => go(a.href));
   return card;
 }
@@ -959,7 +1047,8 @@ function commentRow(c) {
     at.type = 'button';
     at.title = `Play from ${c.at}`;
     at.addEventListener('click', () => {
-      document.querySelectorAll('.commentsList__item')[c.i]?.querySelector('.commentItem__timestampLink')?.click();
+      if (c.webi) webiCommentAt(c.i);
+      else document.querySelectorAll('.commentsList__item')[c.i]?.querySelector('.commentItem__timestampLink')?.click();
       setTimeout(paintTrack, 300);
     });
     head.append(el('span', 't-cdot', 'at'), at);
@@ -1262,6 +1351,8 @@ const LOADING = '\0loading'; // lastKey while the loading placeholder shows
 const LOAD_WAIT = 8000; // how long a page of ours may take before SoundCloud's own page shows
 const QUICK_WAIT = 2500; // ...when it already looks like it can't be read (quickGiveUp)
 let quickGiveUp = false; // set by a reader while reading
+let staleKey = ''; // the drawn page SoundCloud is redrawing, and since when
+let staleSince = 0;
 let waitKey = '';
 let waitSince = 0;
 
@@ -1304,11 +1395,21 @@ function update() {
         return;
       }
     }
+    // Already drawn and SoundCloud is redrawing its page (it can't be read for a moment): keep
+    // ours up rather than letting SoundCloud's show through, unless it stays unreadable.
+    if (!off && lastKey === key && !view.hidden) {
+      if (staleKey !== key) {
+        staleKey = key;
+        staleSince = Date.now();
+      }
+      if (Date.now() - staleSince < LOAD_WAIT) return;
+    }
     view.hidden = true;
     document.documentElement.classList.remove('cw-own-page');
     if (lastKey === LOADING) lastKey = '';
     return;
   }
+  staleKey = '';
   view.hidden = false;
   document.documentElement.classList.add('cw-own-page');
   const json = JSON.stringify(model);
