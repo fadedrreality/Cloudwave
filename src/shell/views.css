@@ -168,12 +168,37 @@ a.sub:hover { color: var(--tx); text-decoration: underline; }
 .filter-in::-webkit-search-cancel-button { filter: invert(.6); }
 
 /* switching category */
-.cat-chips { margin: 0 0 20px; }
+.cat-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; }
+.cat-chips { margin: 0; flex: 1; min-width: 0; }
 .cat-chips .chip { display: inline-flex; align-items: center; gap: 7px; }
 .cat-chips .chip svg { width: 15px; height: 15px; }
 
-/* Liked songs rows: number, cover, title + artist */
-.row.trow { grid-template-columns: 28px 52px minmax(0, 1fr); }
+/* list or grid */
+.view-toggle { display: flex; flex: none; padding: 3px; gap: 2px; border-radius: 999px; background: var(--sf2); }
+.vt { width: 34px; height: 30px; border-radius: 999px; display: grid; place-items: center; color: var(--mu); transition: background .15s, color .15s; }
+.vt svg { width: 17px; height: 17px; }
+.vt:hover { color: var(--tx); }
+.vt.is-on { background: var(--tx); color: var(--bg); }
+
+/* list rows: number, cover, title + artist, genre/year, plays/tracks, likes, length */
+.row.trow { grid-template-columns: 28px 52px minmax(0, 1fr) 150px 84px 84px 56px; }
+.row.trow .tag { justify-self: start; }
+.row.trow .empty-tag { border: 0; padding: 0; }
+.row .stat, .row .dur { color: var(--mu); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row .stat { display: inline-flex; align-items: center; gap: 6px; }
+.row .stat svg { width: 13px; height: 13px; flex: none; opacity: .8; }
+.row .dur { text-align: right; }
+.rows-head { cursor: default; padding-top: 0; padding-bottom: 8px; margin-bottom: 6px; border-radius: 0; border-bottom: 1px solid var(--bd); }
+.rows-head:hover { background: none; }
+.rows-head > span { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mu); }
+.rows-head .tag { border: 0; padding: 0; }
+.rows-head .dur svg { width: 15px; height: 15px; vertical-align: -3px; }
+.card-meta { margin-top: 3px; font-size: 12px; color: var(--mu); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1100px) {
+  .row.trow { grid-template-columns: 28px 52px minmax(0, 1fr) 120px 76px 56px; }
+  .row.trow > :nth-child(6) { display: none; }
+}
 
 .empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 70px 0; color: var(--mu); }
 .empty-ic { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--sf2); }
@@ -187,8 +212,8 @@ a.sub:hover { color: var(--tx); text-decoration: underline; }
   .hero h1 { font-size: 30px; }
   .hero-actions { width: 100%; }
   .filter { flex: 1; width: auto; }
-  .row.trow { grid-template-columns: 52px minmax(0, 1fr); }
-  .row.trow .num { display: none; }
+  .row.trow { grid-template-columns: 52px minmax(0, 1fr) 70px 48px; }
+  .row.trow .num, .row.trow .tag, .row.trow > :nth-child(6) { display: none; }
 }
 
 @media (max-width: 760px) {
