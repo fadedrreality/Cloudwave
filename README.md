@@ -136,7 +136,10 @@ The content area's edges are CSS variables on `<html>` (`--cw-top`, `--cw-left`,
 ## Cloudwave's own pages
 
 In the Dock, Float and Panel layouts, Home, Search and Library are drawn by Cloudwave
-(`src/shell/views.js` + `views.css`, injected with the shell). SoundCloud's page for the same
+(`src/shell/views.js` + `views.css`, injected with the shell). The top bar keeps Home, Library
+and Friends; extension pages (Lyrics, Stats...) sit in its More menu. Library is three
+categories, Liked songs, Playlists and Albums, each with its own page (`/you/likes`,
+`/you/sets`, `/you/albums`) and a filter. SoundCloud's page for the same
 address stays loaded underneath, hidden: Cloudwave reads what it shows (shelves, results,
 artwork), draws it its own way, and its play buttons press SoundCloud's, so playback, the queue
 and autoplay are SoundCloud's own. SoundCloud's page is kept scrolled in step with Cloudwave's,

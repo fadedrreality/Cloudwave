@@ -111,6 +111,12 @@ html.cw-shell .userNetworkTop.fixed {
   top: var(--cw-top) !important;
 }
 
+/* Extension pages (Stats, Lyrics...): SoundCloud's own player bar is hidden here, so run down to
+   the bottom like our views do (with room to scroll clear of ours) instead of stopping where it
+   would be and leaving a strip of whatever is underneath. */
+html.cw-shell #cw-page { bottom: 0 !important; }
+html.cw-shell #cw-page > .cw-page-content { padding-bottom: calc(var(--cw-bottom) + 40px) !important; }
+
 /* ---------- A cleaner content area ---------- */
 html.cw-shell .sc-artwork,
 html.cw-shell .image__full,
