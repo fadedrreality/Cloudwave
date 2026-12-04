@@ -10,6 +10,7 @@
 //   - its player announces the position 60 times a second.
 // Both are slowed to 10 times a second here, which still looks smooth for a progress bar.
 // Nothing else is touched: other animations and timers run as usual.
+// It also keeps Chromium's camera service from starting (see the end of this file).
 (() => {
   if (window.__cwPerf) return;
   Object.defineProperty(window, '__cwPerf', { value: true });
@@ -67,4 +68,15 @@
     if (ms === 1000 / 60 && typeof fn === 'function' && isLoop(fn, /getPosition\(\)/)) ms = STEP;
     return st.call(window, fn, ms, ...rest);
   };
+
+  // SoundCloud's analytics script (dwt.soundcloud.com/tags.js) asks for the list of cameras and
+  // microphones when the page loads. Answering it makes Chromium start its camera service: a
+  // separate process of about 60 MB that then runs until Cloudwave closes. Nothing in a music
+  // player needs that list, so the answer is an empty one. (Playback, and picking the output
+  // device in Windows, don't go through this.)
+  if (window.MediaDevices?.prototype?.enumerateDevices) {
+    MediaDevices.prototype.enumerateDevices = function enumerateDevices() {
+      return Promise.resolve([]);
+    };
+  }
 })();
