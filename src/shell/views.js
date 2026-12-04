@@ -1,8 +1,8 @@
-// ---------------------------------------------------------------- Cloudwave's own pages
-// Home, Search and Library, drawn by Cloudwave. Runs inside the shell (same scope as shell.js:
+// ---------------------------------------------------------------- nymori's own pages
+// Home, Search and Library, drawn by nymori. Runs inside the shell (same scope as shell.js:
 // el, icon, root, app, api, pageState).
 //
-// SoundCloud's own page for the same address stays loaded underneath, out of sight. Cloudwave
+// SoundCloud's own page for the same address stays loaded underneath, out of sight. nymori
 // reads what that page shows and draws it in its own design, and its play buttons press
 // SoundCloud's. So playback, the queue and autoplay behave exactly as they do on SoundCloud.
 // If a page can't be read (SoundCloud changed its markup, or it's still loading), SoundCloud's
@@ -58,7 +58,7 @@ function readHome() {
 }
 
 // Library: Liked songs, Playlists and Albums. SoundCloud's other library tabs (Stations,
-// Following, History) and the Feed aren't part of Cloudwave's design.
+// Following, History) and the Feed aren't part of nymori's design.
 const CATEGORIES = [
   { id: 'likes', title: 'Liked songs', sub: 'Every track you’ve liked', href: '/you/likes', icon: 'heart' },
   { id: 'sets', title: 'Playlists', sub: 'Made by you, or saved', href: '/you/sets', icon: 'playlist' },
@@ -765,8 +765,8 @@ function redraw() {
   }
 }
 
-// The page's own scrollbar sits at the window's edge, outside anything Cloudwave draws. Hide it
-// while Cloudwave covers the page: the full-screen player, these pages (they scroll themselves)
+// The page's own scrollbar sits at the window's edge, outside anything nymori draws. Hide it
+// while nymori covers the page: the full-screen player, these pages (they scroll themselves)
 // and extension pages. A <style> rather than a class on <html>, which SoundCloud keeps rewriting.
 const noScrollbar = document.createElement('style');
 noScrollbar.id = 'cw-no-scrollbar';

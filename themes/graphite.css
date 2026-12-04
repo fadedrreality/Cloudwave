@@ -1,13 +1,13 @@
 /**
  * @name Graphite
  * @description Sidebar, top search and a full-width player. Clean neutral grays with a hot orange accent
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#0f1012 0%,#212328 50%,#ff6a1a 80%,#ff2d6f 100%)
  * @scheme dark
  * @layout dock
  */
 
-/* Cloudwave's UI: title bar, settings, and the dock layout shell */
+/* nymori's UI: title bar, settings, and the dock layout shell */
 :root {
   --cw-bg: #0f1012;
   --cw-surface: #16171a;

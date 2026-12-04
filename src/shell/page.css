@@ -1,4 +1,4 @@
-/* Page-level rules for Cloudwave layouts (dock / float / panel).
+/* Page-level rules for nymori layouts (dock / float / panel).
    Everything is scoped to html.cw-shell, so nothing here applies in the classic layout.
    The shell itself lives in a shadow root (shell.js + shell.css); these rules make room for it
    and quiet down SoundCloud's own interface. */
@@ -30,7 +30,7 @@ html.cw-shell #credential_picker_container {
   display: none !important;
 }
 
-/* SoundCloud's player keeps running (it plays the audio and Cloudwave drives it), it's just
+/* SoundCloud's player keeps running (it plays the audio and nymori drives it), it's just
    invisible. It must stay laid out so seeking can measure its timeline. */
 html.cw-shell.cw-sc .playControls { z-index: 1 !important; }
 /* Its slide-in transform would make it the containing block for the fixed queue drawer. */

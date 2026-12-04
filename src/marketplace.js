@@ -33,7 +33,7 @@ async function httpGet(url, { json = false, maxBytes = MAX_CSS_BYTES } = {}) {
   const u = new URL(url);
   if (u.protocol !== 'https:') throw new Error('Only https:// links are supported');
   const res = await fetch(u, {
-    headers: { 'User-Agent': 'Cloudwave/0.1 (desktop SoundCloud client)', Accept: json ? 'application/vnd.github+json' : '*/*' },
+    headers: { 'User-Agent': 'nymori/0.1 (desktop SoundCloud client)', Accept: json ? 'application/vnd.github+json' : '*/*' },
     signal: AbortSignal.timeout(12000),
   });
   if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
@@ -161,7 +161,7 @@ function extGallery() {
           id: safeId(m.id || d.name),
           name: m.name || d.name,
           description: m.description || '',
-          author: m.author || 'Cloudwave',
+          author: m.author || 'nymori',
           version: m.version || '1.0.0',
           swatch: m.swatch || '',
           icon: m.icon || '',
@@ -175,7 +175,7 @@ function extGallery() {
     .filter(Boolean);
 }
 
-// Community extensions: published by Cloudwave users to Cloudwave's server and approved there.
+// Community extensions: published by nymori users to nymori's server and approved there.
 // Installed copies get a "c-" id prefix, so one can never replace a built-in or your own extension.
 const localId = (remoteId) => `c-${safeId(remoteId)}`;
 async function extCommunity() {

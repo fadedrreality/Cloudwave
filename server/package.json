@@ -1,7 +1,7 @@
 {
   "name": "cloudwave-api",
   "private": true,
-  "description": "Cloudwave's server: Discord sign-in, backups and the extension marketplace",
+  "description": "nymori's server: Discord sign-in, backups and the extension marketplace",
   "scripts": {
     "deploy": "wrangler deploy",
     "db:init": "wrangler d1 execute cloudwave --remote --file schema.sql",

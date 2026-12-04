@@ -1,5 +1,5 @@
 /* Track pages: SoundCloud renders them in an iframe that's a separate app (MUI-based) with its
-   own color variables. Cloudwave adds the active theme plus this file to that frame, mapping the
+   own color variables. nymori adds the active theme plus this file to that frame, mapping the
    theme's --cw-* colors onto it. Fallbacks are SoundCloud's own dark colors (for the "None" theme). */
 html:root.mui-theme-dark, html:root {
   --mui-palette-background-default: var(--cw-bg, #121212);

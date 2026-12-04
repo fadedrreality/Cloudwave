@@ -3,6 +3,6 @@
   "name": "Track Notifications",
   "version": "1.0.0",
   "description": "Desktop notification with artwork whenever a new track starts.",
-  "author": "Cloudwave",
+  "author": "nymori",
   "main": "main.js"
 }

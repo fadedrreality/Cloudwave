@@ -3,6 +3,6 @@
   "name": "Listening Stats",
   "version": "1.0.0",
   "description": "A Stats page with your listening time, top artists and top tracks (counted on this computer).",
-  "author": "Cloudwave",
+  "author": "nymori",
   "main": "main.js"
 }

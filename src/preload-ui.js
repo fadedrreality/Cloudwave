@@ -1,4 +1,4 @@
-// Preload for Cloudwave's own pages (title bar, settings).
+// Preload for nymori's own pages (title bar, settings).
 // Exposes a small whitelisted IPC bridge and keeps the active theme applied.
 const { contextBridge, ipcRenderer } = require('electron');
 

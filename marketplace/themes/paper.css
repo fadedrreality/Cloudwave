@@ -1,12 +1,12 @@
 /**
  * @name Paper
  * @description Calm light theme, off-white and ink
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#f7f5f0 0%,#ece8df 55%,#2f6fed 100%)
  * @scheme light
  */
 
-/* Cloudwave's own UI */
+/* nymori's own UI */
 :root {
   --cw-bg: #f7f5f0;
   --cw-surface: #ffffff;

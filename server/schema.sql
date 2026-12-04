@@ -1,4 +1,4 @@
--- Cloudwave server database (Cloudflare D1 / SQLite).
+-- nymori server database (Cloudflare D1 / SQLite).
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,            -- Discord user id
   username TEXT NOT NULL,
@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS lyrics_reports (
   PRIMARY KEY (url, reporter)
 );
 
--- Profiles: what people show on their Cloudwave profile. One row per user, made on first save.
+-- Profiles: what people show on their nymori profile. One row per user, made on first save.
 CREATE TABLE IF NOT EXISTS profiles (
   user_id TEXT PRIMARY KEY,
   bio TEXT NOT NULL DEFAULT '',

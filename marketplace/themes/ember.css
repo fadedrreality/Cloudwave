@@ -1,12 +1,12 @@
 /**
  * @name Ember
  * @description Charcoal with glowing orange-red
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#120c0a 0%,#2a1c17 55%,#f97316 100%)
  * @scheme dark
  */
 
-/* Cloudwave's own UI */
+/* nymori's own UI */
 :root {
   --cw-bg: #120c0a;
   --cw-surface: #1a1210;

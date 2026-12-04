@@ -1,12 +1,12 @@
 /**
  * @name Sunset
  * @description Dusky purple fading into peach
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#160f1f 0%,#2b1e3b 55%,#fb7185 100%)
  * @scheme dark
  */
 
-/* Cloudwave's own UI */
+/* nymori's own UI */
 :root {
   --cw-bg: #160f1f;
   --cw-surface: #1e152a;

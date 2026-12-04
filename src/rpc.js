@@ -2,9 +2,11 @@
 const { EventEmitter } = require('events');
 const { DiscordIPC } = require('./discord-ipc');
 
-// Cloudwave's own Discord application. Its name is what Discord shows after "Listening to".
+// nymori's own Discord application. Its name is what Discord shows after "Listening to".
 // Settings → Discord → "Custom application ID" can override it.
 const DEFAULT_CLIENT_ID = '1577532743724572732';
+// Where the "Get nymori" button on your status leads.
+const GET_URL = 'https://github.com/fadedrreality/Cloudwave/releases/latest';
 
 const events = new EventEmitter();
 const RETRY_MS = 15000;
@@ -120,9 +122,11 @@ function buildActivity(np) {
   } else if (!np.playing) {
     a.state = clip(`Paused · ${a.state}`);
   }
+  a.buttons = [];
   if (cfg.showButton && /^https:\/\/soundcloud\.com\//.test(np.url || '')) {
-    a.buttons = [{ label: 'Listen on SoundCloud', url: np.url }];
+    a.buttons.push({ label: 'Listen on SoundCloud', url: np.url });
   }
+  a.buttons.push({ label: 'Get nymori', url: GET_URL });
   return a;
 }
 

@@ -1,24 +1,24 @@
 // Music Video: watch the official video of the song you're playing.
 //
-// The Video page looks the song up through Cloudwave's server (which searches YouTube once per
+// The Video page looks the song up through nymori's server (which searches YouTube once per
 // song and remembers the answer for everyone) and plays it in YouTube's own player. While the video
 // plays, SoundCloud pauses; it picks up again when the video ends or you leave the page. Starting
 // SoundCloud again pauses the video.
 //
-// YouTube's player has its own sound, so its volume follows Cloudwave's: the player starts muted
-// and only unmutes once it's been turned down to match, and moving Cloudwave's volume (slider,
+// YouTube's player has its own sound, so its volume follows nymori's: the player starts muted
+// and only unmutes once it's been turned down to match, and moving nymori's volume (slider,
 // wheel, shortcuts, mute) changes the video's too.
 const API = 'https://cloudwave-api.cloudwave-app.workers.dev';
 const YT = 'https://www.youtube-nocookie.com';
 
 const found = new Map(); // track url -> { id, title, channel } | null
 
-// How loud Cloudwave is right now, as a YouTube volume (0–100, linear like an <audio> element);
+// How loud nymori is right now, as a YouTube volume (0–100, linear like an <audio> element);
 // 0 means muted.
 function volume() {
   let v = cloudwave.player.getVolume?.();
   if (!v) {
-    // Older Cloudwave: only the 1% slider's position is known.
+    // Older nymori: only the 1% slider's position is known.
     const level = parseFloat(localStorage.getItem('cw-volume'));
     v = { gain: level >= 0 && level <= 1 ? level ** 3 : 0.1 };
   }
@@ -81,7 +81,7 @@ cloudwave.registerPage({
     let ready = false; // YouTube's player can take commands
     let wantPlay = false;
     let sentVolume = -1;
-    // Match Cloudwave's volume.
+    // Match nymori's volume.
     function syncVolume() {
       if (!ready) return;
       const v = volume();
@@ -120,7 +120,7 @@ cloudwave.registerPage({
       wantPlay = autoplay;
       iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
       iframe.allowFullscreen = true;
-      // Muted until it's been set to Cloudwave's volume (see onReady below): no blast of sound first.
+      // Muted until it's been set to nymori's volume (see onReady below): no blast of sound first.
       const q = new URLSearchParams({ enablejsapi: '1', rel: '0', playsinline: '1', mute: '1', autoplay: '0', origin: location.origin });
       iframe.src = `${YT}/embed/${encodeURIComponent(v.id)}?${q}`;
       iframe.onload = () => post({ event: 'listening', id: 1, channel: 'widget' });
@@ -171,11 +171,11 @@ cloudwave.registerPage({
     });
     // New song: show its video, without starting it.
     const offTrack = cloudwave.on('track', () => show(false));
-    // Cloudwave's volume moved: so does the video's.
+    // nymori's volume moved: so does the video's.
     const offVolume = cloudwave.on('volume', syncVolume);
     const volTimer = cloudwave.player.getVolume ? 0 : setInterval(syncVolume, 500);
 
-    note.textContent = 'Uses Cloudwave’s volume. SoundCloud pauses while the video plays.';
+    note.textContent = 'Uses nymori’s volume. SoundCloud pauses while the video plays.';
     show(true);
 
     return () => {

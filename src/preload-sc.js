@@ -41,7 +41,7 @@ const SEL = {
 };
 
 // Which window layout is active. "classic" keeps SoundCloud's interface; the others hide it
-// and Cloudwave's shell (src/shell/shell.js) draws its own. Asked synchronously so the very
+// and nymori's shell (src/shell/shell.js) draws its own. Asked synchronously so the very
 // first paint already has the right classes (no flash of SoundCloud's header).
 let layout = 'classic';
 try {
@@ -217,7 +217,7 @@ const player = {
 // Click SoundCloud's own "Sign in" button (its class names change, so match by text).
 function openSignIn() {
   const all = [...document.querySelectorAll('button, a')].filter((el) => /^\s*sign in\s*$/i.test(el.textContent || ''));
-  // Prefer a visible button; with a Cloudwave layout SoundCloud's header is hidden, so fall back.
+  // Prefer a visible button; with a nymori layout SoundCloud's header is hidden, so fall back.
   const btn = all.find((el) => el.offsetParent !== null) || all[0];
   if (btn) btn.click();
   else toast('Already signed in, or the Sign in button isn’t on this page.');
@@ -233,8 +233,8 @@ ipcRenderer.on('player:cmd', (_e, cmd) => {
 
 // What you actually hear, for extensions that play sound of their own (Music Video's YouTube
 // player). level is the slider position (0..1); gain the loudness factor it stands for. Both
-// SoundCloud's slider and Cloudwave's 1% slider follow a level³ loudness curve.
-let fineLevel = 1; // Cloudwave's own slider (layouts); 1 in Classic
+// SoundCloud's slider and nymori's 1% slider follow a level³ loudness curve.
+let fineLevel = 1; // nymori's own slider (layouts); 1 in Classic
 function getVolume() {
   const s = readState();
   const muted = !!s?.muted;
@@ -282,7 +282,7 @@ function toast(message, ms = 2600) {
 
 // ---------------------------------------------------------------- keyboard shortcuts
 // Settings → Shortcuts. Player shortcuts and the ones extensions register run here, in a capture
-// listener on window. It runs before SoundCloud's own keyboard handling, so a key Cloudwave uses
+// listener on window. It runs before SoundCloud's own keyboard handling, so a key nymori uses
 // never also triggers SoundCloud's version. (Key naming matches src/shortcuts.js.)
 
 function keyName(code, key) {
@@ -306,11 +306,11 @@ try {
 ipcRenderer.on('shortcuts:changed', (_e, overrides) => (shortcutCfg.overrides = overrides || {}));
 const keysOf = (def) => (Object.hasOwn(shortcutCfg.overrides, def.id) ? shortcutCfg.overrides[def.id] : def.keys);
 
-// SoundCloud's own keys for these actions. Cloudwave handles them itself, so once one is moved
+// SoundCloud's own keys for these actions. nymori handles them itself, so once one is moved
 // to other keys or turned off, the old key stops doing anything.
 const SC_KEYS = new Set(['Space', 'Shift+ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowDown', 'L', 'M']);
 
-// In Cloudwave's layouts the shell owns the volume (1% steps); in Classic it's SoundCloud's.
+// In nymori's layouts the shell owns the volume (1% steps); in Classic it's SoundCloud's.
 function volumeStep(up) {
   if (layout !== 'classic' && listeners.get('shortcut')?.size) emit('shortcut', up ? 'volUp' : 'volDown');
   else volumeKey(up);
@@ -558,7 +558,7 @@ function forExtension(rawId) {
 contextBridge.exposeInMainWorld('cloudwave', { version: VERSION, forExtension });
 
 // ---------------------------------------------------------------- the shell bridge
-// Used by Cloudwave's own layouts (src/shell/shell.js, injected by the main process).
+// Used by nymori's own layouts (src/shell/shell.js, injected by the main process).
 
 let winState = { maximized: false };
 ipcRenderer.on('win:state', (_e, st) => {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
-<title>Cloudwave Settings</title>
+<title>nymori Settings</title>
 <link rel="stylesheet" href="base.css">
 <style>
   body { display: grid; grid-template-rows: 40px 1fr; overflow: hidden; }
@@ -186,24 +186,24 @@
   <main>
     <section id="general" class="active">
       <h2>General</h2>
-      <p class="sub" id="genSub">Cloudwave</p>
-      <div class="card"><div class="grow"><b id="genVersion">Cloudwave</b><div class="muted" id="genUpdate">…</div></div>
+      <p class="sub" id="genSub">nymori</p>
+      <div class="card"><div class="grow"><b id="genVersion">nymori</b><div class="muted" id="genUpdate">…</div></div>
         <button class="btn" id="genCheck">Check for updates</button>
         <button class="btn primary" id="genInstall" hidden>Update</button></div>
       <div class="card"><div class="grow"><b>Automatic updates</b><div class="muted">Download and install new versions by themselves. When off, an <b>Update</b> button shows up instead and nothing downloads until you click it.</div></div>
         <label class="switch"><input type="checkbox" id="genAuto"><span></span></label></div>
-      <div class="card"><div class="grow"><b>Open when Windows starts</b><div class="muted">Start Cloudwave when you sign in to Windows.</div></div>
+      <div class="card"><div class="grow"><b>Open when Windows starts</b><div class="muted">Start nymori when you sign in to Windows.</div></div>
         <label class="switch"><input type="checkbox" id="genLogin"><span></span></label></div>
       <div class="card"><div class="grow"><b>Installation</b><div class="muted gen-path" id="genPath"></div></div>
         <button class="btn" id="genShowInstall">Open folder</button>
         <button class="btn" id="genShowData" title="Settings, themes, extensions and your login">Open data folder</button></div>
-      <div class="card danger"><div class="grow"><b>Uninstall Cloudwave</b><div class="muted">Removes the app from this PC. You'll be asked to confirm.</div></div>
+      <div class="card danger"><div class="grow"><b>Uninstall nymori</b><div class="muted">Removes the app from this PC. You'll be asked to confirm.</div></div>
         <button class="btn danger" id="genUninstall">Uninstall…</button></div>
     </section>
 
     <section id="themes">
       <h2>Themes</h2>
-      <p class="sub">Restyle Cloudwave and SoundCloud. Add your own <code>.css</code> files to the themes folder.</p>
+      <p class="sub">Restyle nymori and SoundCloud. Add your own <code>.css</code> files to the themes folder.</p>
       <div class="actions">
         <button class="btn" data-folder="themes">Open themes folder</button>
         <button class="btn" data-reload="themes">Reload themes</button>
@@ -226,7 +226,7 @@
       </div>
       <div class="actions"><button class="btn" id="eqReset">Reset to flat</button></div>
       <p class="muted" style="font-size:12.5px;line-height:1.6">Tip: boosting a lot of bands makes everything louder and can distort. If it sounds harsh, lower the
-        <b>Preamp</b>. Cloudwave also leaves some headroom automatically and catches peaks before they clip.</p>
+        <b>Preamp</b>. nymori also leaves some headroom automatically and catches peaks before they clip.</p>
     </section>
 
     <section id="shortcuts">
@@ -240,7 +240,7 @@
 
     <section id="market">
       <h2>Marketplace</h2>
-      <p class="sub">Themes and extensions in one click. The Community tab shows what other Cloudwave users have published.</p>
+      <p class="sub">Themes and extensions in one click. The Community tab shows what other nymori users have published.</p>
       <div class="segs">
         <div class="seg" id="mkKinds">
           <button data-kind="themes" class="on">Themes</button>
@@ -251,7 +251,7 @@
           <button data-src="community">Community</button>
         </div>
       </div>
-      <div class="warn" id="mkWarn" hidden>Community extensions are made by Cloudwave users and checked before they appear here, but they're still code written by other people. They run inside SoundCloud and can see and use your SoundCloud account, so only install ones you trust. Cloudwave asks you to confirm each install.</div>
+      <div class="warn" id="mkWarn" hidden>Community extensions are made by nymori users and checked before they appear here, but they're still code written by other people. They run inside SoundCloud and can see and use your SoundCloud account, so only install ones you trust. nymori asks you to confirm each install.</div>
       <div class="urlrow" id="mkUrlRow">
         <input type="text" id="mkUrl" placeholder="Install from a link: https://…/theme.css" spellcheck="false">
         <button class="btn" id="mkUrlBtn">Install</button>
@@ -298,12 +298,12 @@
 
     <section id="account">
       <h2>Account</h2>
-      <p class="sub">Your Cloudwave account backs up your setup and lets you publish extensions. Sign in with Discord: there's no new password, and your login is encrypted on this PC.</p>
+      <p class="sub">Your nymori account backs up your setup and lets you publish extensions. Sign in with Discord: there's no new password, and your login is encrypted on this PC.</p>
       <div id="acctBox"></div>
       <div id="syncBox"></div>
 
       <h3 class="sec">SoundCloud</h3>
-      <p class="sub" style="margin-bottom:12px">Email, Apple and Facebook sign-in work right inside Cloudwave. Google needs one extra step.</p>
+      <p class="sub" style="margin-bottom:12px">Email, Apple and Facebook sign-in work right inside nymori. Google needs one extra step.</p>
       <div class="actions">
         <button class="btn primary" id="signin">Sign in</button>
         <button class="btn" id="googlehelp">I use Google sign-in</button>
@@ -312,7 +312,7 @@
     </section>
 
     <section id="about">
-      <h2>Cloudwave</h2>
+      <h2>nymori</h2>
       <p class="sub">A desktop SoundCloud client with themes, extensions and Discord Rich Presence. Not affiliated with SoundCloud.</p>
       <div class="card"><div class="grow"><b>Shortcuts</b><div class="muted">
         See and change them all in the <b>Shortcuts</b> tab.
@@ -451,7 +451,7 @@
   async function publishExtension(x, btn, msg) {
     const say = (t, k = '') => { msg.className = 'mkmsg ' + k; msg.textContent = t; };
     if (!account.signedIn) {
-      say('Sign in to your Cloudwave account first (Account tab).', 'err');
+      say('Sign in to your nymori account first (Account tab).', 'err');
       return;
     }
     btn.disabled = true;
@@ -575,7 +575,7 @@
         if (t.source === 'community' && inst.dataset.confirm !== '1') {
           inst.dataset.confirm = '1';
           inst.textContent = 'I trust it, install';
-          mkMsg(`${t.name} is by ${t.author}, not Cloudwave. It will be able to use your SoundCloud account.`, 'err');
+          mkMsg(`${t.name} is by ${t.author}, not nymori. It will be able to use your SoundCloud account.`, 'err');
           return;
         }
         inst.disabled = true;
@@ -595,7 +595,7 @@
     }
     if (t.source === 'community') {
       const rep = mk('button', 'btn', 'Report');
-      rep.title = 'Tell the Cloudwave team this extension is harmful or broken';
+      rep.title = 'Tell the nymori team this extension is harmful or broken';
       rep.onclick = () => openReport(t);
       row.append(rep);
     }
@@ -725,13 +725,13 @@
     sync.replaceChildren();
     const err = a.error ? mk('div', 'mkmsg err', a.error) : null;
     if (!a.configured) {
-      box.append(mk('div', 'warn', 'Cloudwave accounts aren’t set up in this build yet: package.json needs the server address (see README → Cloudwave accounts).'));
+      box.append(mk('div', 'warn', 'nymori accounts aren’t set up in this build yet: package.json needs the server address (see README → nymori accounts).'));
       return;
     }
     if (a.pending) {
       const card = mk('div', 'acct');
       const grow = mk('div', 'grow');
-      grow.append(mk('b', null, 'Finish signing in in your browser'), mk('div', 'muted', 'A Discord page opened in your browser. Approve Cloudwave there, and this page updates by itself.'));
+      grow.append(mk('b', null, 'Finish signing in in your browser'), mk('div', 'muted', 'A Discord page opened in your browser. Approve nymori there, and this page updates by itself.'));
       const row = mk('div', 'actions');
       row.style.marginTop = '12px';
       row.append(btn('Open it again', '', () => cw.invoke('account:reopen')), btn('Cancel', '', () => cw.invoke('account:cancel')));
@@ -755,7 +755,7 @@
       const row = mk('div', 'actions');
       const dc = btn('Sign in with Discord', 'primary discord', () => cw.invoke('account:signIn'));
       row.append(dc);
-      box.append(row, mk('div', 'muted', 'Cloudwave only gets your Discord name and avatar, never your password, email or messages.'));
+      box.append(row, mk('div', 'muted', 'nymori only gets your Discord name and avatar, never your password, email or messages.'));
       if (err) box.append(err);
       return;
     }
@@ -887,8 +887,8 @@
   async function renderDiscord() {
     const info = await cw.invoke('rpc:info');
     if (info.hasDefaultId) {
-      $('clientIdLabel').textContent = 'Custom application ID (optional, leave empty to use Cloudwave’s)';
-      $('clientId').placeholder = 'Using Cloudwave’s built-in app';
+      $('clientIdLabel').textContent = 'Custom application ID (optional, leave empty to use nymori’s)';
+      $('clientId').placeholder = 'Using nymori’s built-in app';
       $('rpcSteps').style.display = 'none';
     }
     document.querySelectorAll('[data-rpc]').forEach((cb) => {
@@ -1109,7 +1109,7 @@
       ? 'Updates only work in the installed app (this is a development run).'
       : st === 'checking' ? 'Checking for updates…'
       : st === 'downloading' ? `Downloading v${u.version || ''}… ${u.percent || 0}%`
-      : st === 'ready' ? `v${u.version} is ready. Restart Cloudwave to finish updating.`
+      : st === 'ready' ? `v${u.version} is ready. Restart nymori to finish updating.`
       : st === 'available' ? `v${u.version} is available.`
       : u?.error ? `Couldn't check for updates: ${u.error}`
       : u?.checked ? `You're up to date (checked ${ago(u.checked)}).`
@@ -1122,7 +1122,7 @@
 
   async function load() {
     info = await cw.invoke('app:info');
-    $('genVersion').textContent = `Cloudwave ${info.version}`;
+    $('genVersion').textContent = `nymori ${info.version}`;
     $('genSub').textContent = 'Startup, updates and this installation.';
     $('genAuto').checked = info.autoUpdates;
     $('genLogin').checked = info.openAtLogin;

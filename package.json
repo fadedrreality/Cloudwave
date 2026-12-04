@@ -1,6 +1,6 @@
 {
   "name": "cloudwave",
-  "productName": "Cloudwave",
+  "productName": "nymori",
   "version": "0.3.1",
   "description": "A desktop SoundCloud client with themes, extensions and Discord Rich Presence",
   "main": "src/main.js",
@@ -22,7 +22,7 @@
   },
   "build": {
     "appId": "app.cloudwave.desktop",
-    "productName": "Cloudwave",
+    "productName": "nymori",
     "electronVersion": "44.10.1",
     "electronDist": "node_modules/electron/dist",
     "directories": {
@@ -46,7 +46,7 @@
         }
       ],
       "icon": "assets/icon.ico",
-      "artifactName": "Cloudwave-Setup-${version}.${ext}"
+      "artifactName": "nymori-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -56,10 +56,10 @@
       "installerSidebar": "build/installerSidebar.bmp",
       "uninstallerSidebar": "build/uninstallerSidebar.bmp",
       "installerHeader": "build/installerHeader.bmp",
-      "uninstallDisplayName": "Cloudwave",
+      "uninstallDisplayName": "nymori",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Cloudwave",
+      "shortcutName": "nymori",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "installerIcon": "assets/icon.ico",
@@ -75,7 +75,7 @@
     ],
     "afterSign": "scripts/vmp-sign.js"
   },
-  "author": "Cloudwave",
+  "author": "nymori",
   "cloudwave": {
     "apiUrl": "https://cloudwave-api.cloudwave-app.workers.dev"
   }

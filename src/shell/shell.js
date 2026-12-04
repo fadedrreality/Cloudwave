@@ -1,4 +1,4 @@
-// Cloudwave shell: our own navigation, player and window controls, drawn over SoundCloud's page.
+// nymori shell: our own navigation, player and window controls, drawn over SoundCloud's page.
 // Injected by the main process into the page (wrapped in a function that receives `css`).
 // It lives in a shadow root so SoundCloud's styles can't reach it; themes style it through
 // --cw-* variables and ::part(). It talks to the app only through window.cloudwaveShell.
@@ -153,7 +153,7 @@ const winCtl = el(
   maxBtn,
   btn('close', 'close', 'Close', () => api.win('close'))
 );
-const brandTop = el('div', 'brand', el('i', 'logo'), el('span', '', 'Cloudwave'));
+const brandTop = el('div', 'brand', el('i', 'logo'), el('span', '', 'nymori'));
 // Discord-style "an update is ready" button; restarts into the new version.
 const updateBtn = el('button', 'update', icon('download'), el('span', '', 'Update'));
 updateBtn.type = 'button';
@@ -177,7 +177,7 @@ top.setAttribute('part', 'top');
 // --- sidebar
 const navBox = el('nav', 'nav');
 const userBox = el('div', 'user');
-const side = el('aside', 'side', el('div', 'brand', el('i', 'logo'), el('span', '', 'Cloudwave')), navBox, userBox);
+const side = el('aside', 'side', el('div', 'brand', el('i', 'logo'), el('span', '', 'nymori')), navBox, userBox);
 side.setAttribute('part', 'side');
 
 // --- player
@@ -212,10 +212,10 @@ bar.setAttribute('part', 'progress');
 const progress = el('div', 'progress', curEl, bar, durEl);
 const muteBtn = btn('', 'vol', 'Mute (M)', () => api.cmd('mute'));
 // ---------------------------------------------------------------- fine volume
-// SoundCloud's own volume has only 11 steps (0, 10, …, 100%). Cloudwave leaves SoundCloud at 100%
+// SoundCloud's own volume has only 11 steps (0, 10, …, 100%). nymori leaves SoundCloud at 100%
 // and scales the audio itself in 1% steps: whatever volume SoundCloud gives an <audio> element is
 // multiplied by ours. SoundCloud still reads back the value it set, so it never notices. Only
-// active in Cloudwave's layouts; in Classic, SoundCloud's own slider is in charge.
+// active in nymori's layouts; in Classic, SoundCloud's own slider is in charge.
 // Like SoundCloud's slider, the percentage follows a loudness curve (level³), so each step sounds
 // like an even change instead of everything happening at the bottom of the slider.
 const fineVol = (() => {
@@ -385,7 +385,7 @@ const lyrNote = el('div', 'lyrnote');
 const lyrPlain = el('div', 'lyrplain');
 const lyrWrap = el('div', 'lyrwrap', lyrList, lyrPlain);
 // "Wrong lyrics?": shows on hover, quietly, at the bottom of the lyrics. It skips that match for
-// this track (the next best one shows, if any) and reports it to Cloudwave's server.
+// this track (the next best one shows, if any) and reports it to nymori's server.
 const lyrReport = el('button', 'lyrreport', 'Wrong lyrics?');
 lyrReport.type = 'button';
 lyrReport.title = 'These lyrics are for a different song';
@@ -440,7 +440,7 @@ function navItem(item) {
   });
   return b;
 }
-// Friends: Cloudwave's own view (social.js), not a SoundCloud page.
+// Friends: nymori's own view (social.js), not a SoundCloud page.
 const FRIENDS = { id: 'friends', label: 'Friends', icon: 'friends' };
 function friendsItem() {
   const b = el('button', 'item', icon(FRIENDS.icon), el('span', 'lbl', FRIENDS.label));

@@ -3,7 +3,7 @@ main = "src/index.js"
 compatibility_date = "2025-06-01"
 
 [vars]
-# Your Discord application (the same one Cloudwave uses for Rich Presence). Public, not a secret.
+# Your Discord application (the same one nymori uses for Rich Presence). Public, not a secret.
 DISCORD_CLIENT_ID = "1577532743724572732"
 # Discord user ids allowed to review extensions, comma-separated. Public, not a secret.
 ADMIN_IDS = "940273577863807027"

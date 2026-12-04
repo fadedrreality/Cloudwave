@@ -17,7 +17,7 @@ function userDir(kind) {
 
 const READMES = {
   themes:
-    'Drop .css files here to add themes to Cloudwave.\n\n' +
+    'Drop .css files here to add themes to nymori.\n\n' +
     'Start the file with a header so it shows up nicely:\n' +
     '/**\n * @name My Theme\n * @description What it looks like\n * @author You\n */\n\n' +
     'Set --cw-* variables on :root to color the app chrome, and scope SoundCloud\n' +

@@ -1,5 +1,5 @@
 // Generates the marketplace gallery: marketplace/themes/*.css + marketplace/index.json.
-// Each theme is a palette; the template maps it onto Cloudwave's chrome variables and
+// Each theme is a palette; the template maps it onto nymori's chrome variables and
 // SoundCloud's own design variables. Run: node scripts/build-themes.js
 const fs = require('fs');
 const path = require('path');
@@ -59,12 +59,12 @@ function themeCss(p) {
   return `/**
  * @name ${p.name}
  * @description ${p.description}
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,${p.bg} 0%,${p.surface2} 55%,${p.accent} 100%)
  * @scheme ${scheme}
  */
 
-/* Cloudwave's own UI */
+/* nymori's own UI */
 :root {
   --cw-bg: ${p.bg};
   --cw-surface: ${p.surface};
@@ -133,7 +133,7 @@ const index = PALETTES.map((p) => {
     id: p.id,
     name: p.name,
     description: p.description,
-    author: 'Cloudwave',
+    author: 'nymori',
     scheme: p.scheme || 'dark',
     swatch: `linear-gradient(135deg,${p.bg} 0%,${p.surface2} 55%,${p.accent} 100%)`,
     colors: [p.bg, p.surface2, p.text, p.accent],

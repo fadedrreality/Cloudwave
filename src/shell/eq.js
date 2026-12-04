@@ -1,4 +1,4 @@
-// Cloudwave equalizer. Injected into SoundCloud's page (every layout) by the main process.
+// nymori equalizer. Injected into SoundCloud's page (every layout) by the main process.
 //
 // SoundCloud already plays through the browser's audio engine (Web Audio):
 //   <audio> → gain → gain → gain → speakers

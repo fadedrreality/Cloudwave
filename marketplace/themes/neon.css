@@ -1,12 +1,12 @@
 /**
  * @name Neon
  * @description Late-night city: hot pink and electric cyan
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#0a0714 0%,#1c1433 55%,#ff2d95 100%)
  * @scheme dark
  */
 
-/* Cloudwave's own UI */
+/* nymori's own UI */
 :root {
   --cw-bg: #0a0714;
   --cw-surface: #110c20;

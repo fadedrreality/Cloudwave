@@ -1,13 +1,13 @@
 /**
  * @name Vinyl
  * @description Icon rail and a big now-playing panel. Warm black, cream and record-label red
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#121010 0%,#26211f 50%,#e4573d 80%,#f2a541 100%)
  * @scheme dark
  * @layout panel
  */
 
-/* Cloudwave's UI: title bar, settings, and the panel layout shell */
+/* nymori's UI: title bar, settings, and the panel layout shell */
 :root {
   --cw-bg: #121010;
   --cw-surface: #1a1716;

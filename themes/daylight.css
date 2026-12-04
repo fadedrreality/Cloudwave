@@ -1,13 +1,13 @@
 /**
  * @name Daylight
  * @description Bright and airy floating layout with a classic SoundCloud orange
- * @author Cloudwave
+ * @author nymori
  * @swatch linear-gradient(135deg,#f5f5f7 0%,#ebebef 50%,#ff5500 80%,#ff2d6f 100%)
  * @scheme light
  * @layout float
  */
 
-/* Cloudwave's UI: title bar, settings, and the float layout shell */
+/* nymori's UI: title bar, settings, and the float layout shell */
 :root {
   --cw-bg: #f5f5f7;
   --cw-surface: #ffffff;

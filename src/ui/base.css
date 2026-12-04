@@ -1,4 +1,4 @@
-/* Default variables for Cloudwave's own UI. Themes override these on :root. */
+/* Default variables for nymori's own UI. Themes override these on :root. */
 :root {
   --cw-bg: #101014;
   --cw-surface: #18181f;

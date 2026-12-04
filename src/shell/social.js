@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------- profiles and friends
-// The Friends view: your Cloudwave profile, friends and what they're listening to, other people's
+// The Friends view: your nymori profile, friends and what they're listening to, other people's
 // profiles and the profile editor. Plus the ★ in the full-screen player, which adds the song to
 // your profile's favorites. Runs inside the shell (same scope as shell.js: el, icon, btn, app,
-// api, state, full, socialHooks, markActive). Everything goes through Cloudwave's server with the
-// Cloudwave account (Discord sign-in), via api.social → the main process (src/social.js).
+// api, state, full, socialHooks, markActive). Everything goes through nymori's server with the
+// nymori account (Discord sign-in), via api.social → the main process (src/social.js).
 (() => {
 const S = api.social;
 if (!S) return;
@@ -394,10 +394,10 @@ function signedOutPage() {
   const box = el('div', 'shero');
   box.append(el('div', 'shero-icon', icon('friends')), txt('h1', '', 'Profiles and friends'));
   if (!account?.configured) {
-    box.append(txt('p', '', 'Profiles need Cloudwave’s server, which isn’t set up in this build.'));
+    box.append(txt('p', '', 'Profiles need nymori’s server, which isn’t set up in this build.'));
     return box;
   }
-  box.append(txt('p', '', 'Sign in with Discord to get your own Cloudwave profile, add friends and see what they’re listening to.'));
+  box.append(txt('p', '', 'Sign in with Discord to get your own nymori profile, add friends and see what they’re listening to.'));
   if (account?.pending) {
     box.append(txt('p', 'smu', 'Finish signing in in your browser…'), button('', 'Cancel', () => S.call('cancelSignIn').then(setAccount)));
   } else {
@@ -447,7 +447,7 @@ function homePage() {
         const list = await S.call('search', q);
         if (mySeq !== seq) return;
         results.replaceChildren(
-          ...(list.length ? list.map((p) => person(p, relationButtons(p, () => input.dispatchEvent(new Event('input'))))) : [txt('p', 'sempty', 'Nobody by that name uses Cloudwave yet.')])
+          ...(list.length ? list.map((p) => person(p, relationButtons(p, () => input.dispatchEvent(new Event('input'))))) : [txt('p', 'sempty', 'Nobody by that name uses nymori yet.')])
         );
       } catch (e) {
         results.replaceChildren(txt('p', 'serr', e.message));
