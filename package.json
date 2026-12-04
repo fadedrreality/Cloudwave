@@ -46,7 +46,7 @@
         }
       ],
       "icon": "assets/icon.ico",
-      "artifactName": "nymori-Setup-${version}.${ext}"
+      "artifactName": "nymori-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
