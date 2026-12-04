@@ -360,10 +360,11 @@ async function adminVerify(request, env, id, verified) {
 
 // ---------------------------------------------------------------- profiles and friends
 // Everyone signed in to nymori has a profile: Discord name and avatar, a bio, a banner (a
-// preset gradient or a favorite song's artwork), favorite songs and monthly listening stats.
-// Profiles are public to nymori users unless set to private (friends only). Friends see what
-// each other is playing, unless someone turns that off. Only SoundCloud links and SoundCloud
-// artwork are accepted, so profiles can't point anywhere else or load pictures from other hosts.
+// preset gradient, a favorite song's artwork or a picture they upload), favorite songs and
+// monthly listening stats. Profiles are public to nymori users unless set to private (friends
+// only). Friends see what each other is playing, unless someone turns that off. Only SoundCloud
+// links, SoundCloud artwork and banners kept here are accepted, so profiles can't point anywhere
+// else or load pictures from other hosts.
 
 const BANNERS = new Set(['aurora', 'sunset', 'ocean', 'forest', 'candy', 'ember', 'violet', 'mono']);
 const MAX_FAVORITES = 12;
@@ -371,6 +372,9 @@ const MAX_FRIENDS = 300;
 const FRIEND_REQUESTS_PER_DAY = 40;
 const LIVE_MS = 6 * 60 * 1000; // presence older than this means they stopped or closed nymori
 const MAX_BIO = 300;
+const MAX_BANNER = 600 * 1024; // the app sends a 1500×500 WebP or JPEG, well under this
+const BANNER_UPLOADS_PER_DAY = 20;
+let origin = ''; // this server's own address, for links to uploaded banners
 
 const isTrackUrl = (u) => /^https:\/\/soundcloud\.com\/[^\s"'<>]{1,250}$/.test(u);
 const isArtwork = (u) => /^https:\/\/i\d*\.sndcdn\.com\/[\w.\-/]{1,200}$/.test(u);
@@ -404,11 +408,16 @@ async function relation(env, me, other) {
   return r.from_id === me ? 'outgoing' : 'incoming';
 }
 
+// Where an uploaded banner is served. The version makes a new upload a new address.
+const bannerUrl = (id, ver) => (ver ? `${origin}/banners/${id}/${ver}` : '');
+
 function settingsOut(r) {
+  const image = bannerUrl(r.id, r.banner_ver);
   return {
     bio: r.bio || '',
-    banner: r.banner || 'aurora',
+    banner: r.banner === 'image' && !image ? 'aurora' : r.banner || 'aurora',
     bannerArt: r.banner === 'art' ? r.banner_art || '' : '',
+    bannerImage: image,
     accent: r.accent || '',
     private: !!r.private,
     shareActivity: r.share_activity !== 0,
@@ -433,12 +442,13 @@ async function statsFor(env, id) {
 }
 
 async function getProfile(env, viewer, id) {
-  const r = await env.DB.prepare('SELECT u.*, p.* FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?').bind(id).first();
+  const r = await env.DB.prepare('SELECT u.*, p.*, b.updated AS banner_ver FROM users u LEFT JOIN profiles p ON p.user_id = u.id LEFT JOIN banners b ON b.user_id = u.id WHERE u.id = ?').bind(id).first();
   if (!r || r.banned) fail(404, 'No such person');
   const rel = viewer ? await relation(env, viewer, id) : 'none';
   const { n: friendCount } = await env.DB.prepare('SELECT COUNT(*) AS n FROM friends WHERE accepted = 1 AND (from_id = ?1 OR to_id = ?1)').bind(id).first();
   const s = settingsOut(r);
   const out = { ...publicUser(r, env), admin: undefined, relation: rel, friendCount, banner: s.banner, bannerArt: s.bannerArt, accent: s.accent };
+  if (s.banner === 'image') out.bannerImage = s.bannerImage;
   const sc = await env.DB.prepare('SELECT permalink FROM sc_links WHERE user_id = ? AND verified = 1 AND shown = 1').bind(id).first();
   if (sc) out.soundcloud = `https://soundcloud.com/${sc.permalink}`;
   const close = rel === 'self' || rel === 'friends';
@@ -460,6 +470,7 @@ async function saveProfile(request, env) {
   let banner = BANNERS.has(b.banner) ? b.banner : 'aurora';
   const art = line(b.bannerArt, 300);
   if (b.banner === 'art' && isArtwork(art)) banner = 'art';
+  if (b.banner === 'image' && (await env.DB.prepare('SELECT 1 FROM banners WHERE user_id = ?').bind(me.user.id).first())) banner = 'image';
   const accent = /^#[0-9a-f]{6}$/i.test(b.accent || '') ? b.accent.toLowerCase() : '';
   const flag = (v, dflt) => (typeof v === 'boolean' ? (v ? 1 : 0) : dflt);
   await env.DB.prepare(
@@ -469,6 +480,62 @@ async function saveProfile(request, env) {
   ).bind(me.user.id, bio, banner, banner === 'art' ? art : null, accent, flag(b.private, 0), flag(b.shareActivity, 1), flag(b.showStats, 1), Date.now()).run();
   if (b.shareActivity === false) await env.DB.prepare('DELETE FROM presence WHERE user_id = ?').bind(me.user.id).run();
   return getProfile(env, me.user.id, me.user.id);
+}
+
+// Banner pictures people upload. The app crops and shrinks them first; here only JPEG, PNG and
+// WebP files under MAX_BANNER are kept, and they're served back as plain images.
+function imageType(bytes) {
+  const at = (i, ...v) => v.every((x, j) => bytes[i + j] === x);
+  if (at(0, 0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'image/webp';
+  return '';
+}
+
+async function uploadBanner(request, env) {
+  const me = await auth(request, env);
+  const { image } = await body(request, Math.ceil(MAX_BANNER * 1.4) + 100);
+  let bytes;
+  try {
+    bytes = Uint8Array.from(atob(String(image || '')), (c) => c.charCodeAt(0));
+  } catch {
+    fail(400, 'That picture couldn’t be read');
+  }
+  if (!bytes.length || bytes.length > MAX_BANNER) fail(413, 'That picture is too big');
+  const type = imageType(bytes);
+  if (!type) fail(400, 'Use a JPEG, PNG or WebP picture');
+  if (await limited(env, `banner:${me.user.id}`, BANNER_UPLOADS_PER_DAY, 24 * 3600 * 1000)) fail(429, 'You changed your banner a lot today. Try again tomorrow.');
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR REPLACE INTO banners (user_id, type, data, updated) VALUES (?, ?, ?, ?)').bind(me.user.id, type, bytes, now),
+    env.DB.prepare(
+      `INSERT INTO profiles (user_id, banner, updated) VALUES (?, 'image', ?)
+       ON CONFLICT(user_id) DO UPDATE SET banner = 'image', banner_art = NULL, updated = excluded.updated`
+    ).bind(me.user.id, now),
+  ]);
+  return getProfile(env, me.user.id, me.user.id);
+}
+
+async function removeBanner(request, env) {
+  const me = await auth(request, env);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM banners WHERE user_id = ?').bind(me.user.id),
+    env.DB.prepare("UPDATE profiles SET banner = 'aurora' WHERE user_id = ? AND banner = 'image'").bind(me.user.id),
+  ]);
+  return getProfile(env, me.user.id, me.user.id);
+}
+
+async function serveBanner(env, id, ver) {
+  const r = await env.DB.prepare('SELECT b.type, b.data, b.updated FROM banners b JOIN users u ON u.id = b.user_id WHERE b.user_id = ? AND u.banned = 0').bind(id).first();
+  if (!r || String(r.updated) !== ver) return new Response('Not found', { status: 404 });
+  return new Response(new Uint8Array(r.data), {
+    headers: {
+      'Content-Type': r.type,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'",
+    },
+  });
 }
 
 async function saveFavorites(request, env) {
@@ -743,8 +810,10 @@ async function route(request, env) {
   const p = url.pathname;
   const M = request.method;
   let m;
+  origin = url.origin;
 
   if (M === 'GET' && p === '/') return json({ app: 'cloudwave', ok: true });
+  if (M === 'GET' && (m = /^\/banners\/(\d{5,25})\/(\d{1,15})$/.exec(p))) return serveBanner(env, m[1], m[2]);
   if (M === 'GET' && p === '/auth/start') return authStart(url, env);
   if (M === 'GET' && p === '/auth/callback') return authCallback(url, env);
   if (M === 'POST' && p === '/auth/token') return authToken(request, env);
@@ -777,6 +846,10 @@ async function route(request, env) {
     return getProfile(env, me.user.id, me.user.id);
   }
   if (M === 'PUT' && p === '/me/profile') return saveProfile(request, env);
+  if (p === '/me/banner') {
+    if (M === 'PUT') return uploadBanner(request, env);
+    if (M === 'DELETE') return removeBanner(request, env);
+  }
   if (M === 'PUT' && p === '/me/favorites') return saveFavorites(request, env);
   if (M === 'GET' && p === '/me/friends') return listFriends(request, env);
   if (M === 'POST' && p === '/me/presence') return setPresence(request, env);

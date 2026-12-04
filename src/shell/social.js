@@ -46,7 +46,12 @@ function button(cls, label, onClick, iconName) {
   if (onClick) b.addEventListener('click', onClick);
   return b;
 }
-const safeImg = (u) => (/^https:\/\/(i\d*\.sndcdn\.com|cdn\.discordapp\.com)\//.test(u || '') ? u : '');
+// Pictures come from SoundCloud, Discord, or nymori's server (uploaded banners).
+const safeImg = (u) =>
+  /^https:\/\/(i\d*\.sndcdn\.com|cdn\.discordapp\.com)\//.test(u || '') ||
+  /^(https:\/\/[\w.-]+\.workers\.dev|http:\/\/(127\.0\.0\.1|localhost):\d+)\/banners\/\d{5,25}\/\d{1,15}$/.test(u || '')
+    ? u
+    : '';
 function img(src, cls) {
   const s = safeImg(src);
   const i = el('img', cls);
@@ -66,10 +71,37 @@ function ago(t) {
   return `${Math.floor(s / 3600)} h ago`;
 }
 function bannerStyle(node, p) {
-  const art = p.banner === 'art' && safeImg(p.bannerArt);
+  const art = (p.banner === 'art' && bigArt(safeImg(p.bannerArt))) || (p.banner === 'image' && safeImg(p.bannerImage));
   node.style.backgroundImage = art
-    ? `linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.55)), url("${bigArt(art).replace(/["\\]/g, '')}")`
+    ? `linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.55)), url("${art.replace(/["\\]/g, '')}")`
     : BANNERS[p.banner] || BANNERS.aurora;
+}
+
+// A picture picked for the banner, cropped to the banner's 3:1 shape and shrunk to 1500×500,
+// as base64 WebP (smaller each try until it's under the server's limit).
+async function bannerFile(file) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error('That picture couldn’t be opened');
+  const W = 1500, H = 500;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const k = Math.max(W / bmp.width, H / bmp.height);
+  const w = bmp.width * k, h = bmp.height * k;
+  c.getContext('2d').drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
+  bmp.close();
+  for (const q of [0.86, 0.72, 0.58, 0.45]) {
+    const blob = await new Promise((r) => c.toBlob(r, 'image/webp', q));
+    if (blob && blob.size < 550 * 1024) {
+      const url = await new Promise((r) => {
+        const fr = new FileReader();
+        fr.onload = () => r(String(fr.result));
+        fr.readAsDataURL(blob);
+      });
+      return url.slice(url.indexOf(',') + 1);
+    }
+  }
+  throw new Error('That picture is too big');
 }
 function accentOn(node, accent) {
   if (/^#[0-9a-f]{6}$/i.test(accent || '')) node.style.setProperty('--pac', accent);
@@ -683,6 +715,18 @@ async function editPage() {
       });
       swatches.append(b);
     }
+    if (safeImg(s.bannerImage)) {
+      const b = el('button', `sswatch art ${s.banner === 'image' ? 'on' : ''}`);
+      b.type = 'button';
+      b.title = 'Your picture';
+      b.style.backgroundImage = `url("${s.bannerImage.replace(/["\\]/g, '')}")`;
+      b.addEventListener('click', () => {
+        s.banner = 'image';
+        paint();
+        drawSwatches();
+      });
+      swatches.append(b);
+    }
     const arts = [...new Set(favs.map((f) => f.artwork).filter(safeImg))];
     for (const a of arts) {
       const b = el('button', `sswatch art ${s.banner === 'art' && s.bannerArt === a ? 'on' : ''}`);
@@ -697,9 +741,44 @@ async function editPage() {
       });
       swatches.append(b);
     }
+    swatches.append(uploadBtn);
+    removePic.hidden = !safeImg(s.bannerImage);
   };
+  // Your own picture: uploaded right away, then picked like the others.
+  const picker = el('input');
+  picker.type = 'file';
+  picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
+  picker.hidden = true;
+  const uploadBtn = el('button', 'sswatch supload', icon('upload'));
+  uploadBtn.type = 'button';
+  uploadBtn.title = 'Upload a picture';
+  uploadBtn.addEventListener('click', () => picker.click());
+  const afterPic = (r, b) => {
+    me = { ...me, ...r };
+    s.bannerImage = r.settings?.bannerImage || '';
+    s.banner = r.settings?.banner || 'aurora';
+    s.bannerArt = r.settings?.bannerArt || '';
+    b.disabled = false;
+    paint();
+    drawSwatches();
+  };
+  picker.addEventListener('change', () => {
+    const file = picker.files[0];
+    picker.value = '';
+    if (!file) return;
+    act(uploadBtn, async () => {
+      afterPic(await S.call('uploadBanner', await bannerFile(file)), uploadBtn);
+      toast('Banner uploaded');
+    });
+  });
+  const removePic = button('', 'Remove my picture', () =>
+    act(removePic, async () => {
+      afterPic(await S.call('removeBanner'), removePic);
+      toast('Picture removed');
+    })
+  );
   drawSwatches();
-  page.append(section('Banner', swatches, txt('p', 'smu', 'Your favorite songs’ artwork can be your banner too.')));
+  page.append(section('Banner', swatches, picker, txt('p', 'smu', 'Pick a color, a favorite song’s artwork, or upload your own picture.'), removePic));
 
   // accent
   const dots = el('div', 'sdots');

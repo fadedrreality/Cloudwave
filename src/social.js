@@ -77,6 +77,9 @@ const OPS = {
         return r;
       });
   },
+  // A banner picture, as base64 (the shell crops and shrinks it first; the server checks it).
+  uploadBanner: (image) => cloud.api('PUT', '/me/banner', { image: String(image || '').slice(0, 900000) }).then(remember),
+  removeBanner: () => cloud.api('DELETE', '/me/banner').then(remember),
   saveFavorites: (items) =>
     cloud.api('PUT', '/me/favorites', { items: (Array.isArray(items) ? items : []).slice(0, 12).map(track).filter(Boolean) }),
   friends: () => cloud.api('GET', '/me/friends'),

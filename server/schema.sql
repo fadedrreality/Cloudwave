@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS lyrics_reports (
 CREATE TABLE IF NOT EXISTS profiles (
   user_id TEXT PRIMARY KEY,
   bio TEXT NOT NULL DEFAULT '',
-  banner TEXT NOT NULL DEFAULT 'aurora', -- a preset name, or 'art' (banner_art)
+  banner TEXT NOT NULL DEFAULT 'aurora', -- a preset name, 'art' (banner_art) or 'image' (banners)
   banner_art TEXT,                -- SoundCloud artwork URL (i*.sndcdn.com) when banner = 'art'
   accent TEXT NOT NULL DEFAULT '',  -- #rrggbb, '' = theme's
   private INTEGER NOT NULL DEFAULT 0,        -- 1: only friends see the profile
@@ -169,3 +169,11 @@ CREATE TABLE IF NOT EXISTS sc_links (
   updated INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS sc_links_sc_id ON sc_links(sc_id);
+
+-- Uploaded banner pictures.
+CREATE TABLE IF NOT EXISTS banners (
+  user_id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,      -- image/jpeg, image/png or image/webp
+  data BLOB NOT NULL,      -- at most 600 KB
+  updated INTEGER NOT NULL -- also the picture's version in its address
+);

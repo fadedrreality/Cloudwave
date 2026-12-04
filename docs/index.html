@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nymori: a desktop SoundCloud app for Windows</title>
+<meta name="description" content="A desktop SoundCloud app for Windows with themes, extensions, its own pages and Discord status. Free.">
+<meta property="og:title" content="nymori">
+<meta property="og:description" content="A desktop SoundCloud app for Windows with themes, extensions and Discord status.">
+<meta property="og:image" content="https://fadedrreality.github.io/nymori/icon.png">
+<meta name="theme-color" content="#0c0a14">
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0c0a14;
+    --sf: #15121f;
+    --bd: #262136;
+    --tx: #f3f0fa;
+    --mu: #a39db5;
+    --ac: #b794f6;
+    --ac2: #f0a6e8;
+    --rd: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--tx);
+    font: 16px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { width: min(1080px, 100% - 40px); margin: 0 auto; }
+
+  /* glow behind the top of the page */
+  .sky { position: absolute; inset: 0 0 auto; height: 820px; overflow: hidden; pointer-events: none; z-index: 0; }
+  .sky::before, .sky::after {
+    content: ""; position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5;
+  }
+  .sky::before { width: 620px; height: 420px; left: 50%; top: 40px; transform: translateX(-70%); background: #6d4bd8; }
+  .sky::after { width: 460px; height: 360px; left: 50%; top: 140px; transform: translateX(10%); background: #c2509f; opacity: .32; }
+  .stars { position: absolute; inset: 0; background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, #fff9 50%, transparent),
+      radial-gradient(1px 1px at 28% 64%, #fff7 50%, transparent),
+      radial-gradient(1.5px 1.5px at 72% 18%, #fffa 50%, transparent),
+      radial-gradient(1px 1px at 86% 54%, #fff6 50%, transparent),
+      radial-gradient(1px 1px at 44% 12%, #fff6 50%, transparent),
+      radial-gradient(1.5px 1.5px at 62% 76%, #fff5 50%, transparent),
+      radial-gradient(1px 1px at 8% 82%, #fff5 50%, transparent); }
+
+  header, main, footer { position: relative; z-index: 1; }
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; letter-spacing: -.01em; }
+  .brand img { width: 30px; height: 30px; border-radius: 8px; }
+  .navlinks { display: flex; gap: 6px; }
+  .navlinks a { padding: 8px 14px; border-radius: 999px; color: var(--mu); font-size: 15px; transition: color .15s, background .15s; }
+  .navlinks a:hover { color: var(--tx); background: #ffffff0d; }
+
+  .hero { text-align: center; padding: 70px 0 90px; }
+  .hero-icon { width: 132px; height: 132px; border-radius: 30px; box-shadow: 0 30px 80px #7b4fe066, 0 0 0 1px #ffffff14; }
+  h1 { font-size: clamp(44px, 7vw, 76px); line-height: 1.02; letter-spacing: -.035em; margin: 30px 0 16px; font-weight: 700; }
+  h1 span { background: linear-gradient(100deg, var(--ac), var(--ac2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--mu); max-width: 560px; margin: 0 auto 34px; }
+  .ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 999px;
+    font-weight: 600; font-size: 16px; transition: transform .15s, box-shadow .15s, background .15s;
+  }
+  .btn svg { width: 20px; height: 20px; flex: none; }
+  .btn.primary { background: linear-gradient(100deg, #a77cf4, #d98be0); color: #1a1026; box-shadow: 0 10px 30px #a77cf455; }
+  .btn.primary:hover { transform: translateY(-2px); box-shadow: 0 16px 40px #a77cf477; }
+  .btn.ghost { background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff1f; }
+  .btn.ghost:hover { background: #ffffff18; }
+  .meta { margin-top: 18px; color: var(--mu); font-size: 14px; }
+
+  section { padding: 40px 0 70px; }
+  h2 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -.025em; margin: 0 0 10px; text-align: center; }
+  .sub { text-align: center; color: var(--mu); margin: 0 auto 40px; max-width: 520px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card {
+    background: linear-gradient(180deg, #ffffff08, #ffffff03); border: 1px solid var(--bd); border-radius: var(--rd);
+    padding: 24px; transition: border-color .2s, transform .2s;
+  }
+  .card:hover { border-color: #3e3557; transform: translateY(-2px); }
+  .card .ic {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 16px;
+    background: linear-gradient(135deg, #b794f62e, #f0a6e81f); color: var(--ac);
+  }
+  .card .ic svg { width: 22px; height: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.01em; }
+  .card p { margin: 0; color: var(--mu); font-size: 15px; }
+
+  .band {
+    border: 1px solid var(--bd); border-radius: 26px; padding: 48px 32px; text-align: center;
+    background: radial-gradient(120% 140% at 50% 0%, #6d4bd833, transparent 60%), var(--sf);
+  }
+  .band h2 { margin-bottom: 10px; }
+  .band .sub { margin-bottom: 28px; }
+
+  footer { border-top: 1px solid var(--bd); padding: 28px 0 40px; color: var(--mu); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  footer a:hover { color: var(--tx); }
+
+  @media (max-width: 560px) {
+    .navlinks a.hide-sm { display: none; }
+    .hero { padding: 40px 0 70px; }
+    .btn { width: 100%; justify-content: center; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="sky"><div class="stars"></div></div>
+
+<header>
+  <nav class="wrap">
+    <a class="brand" href="./"><img src="icon.png" alt="">nymori</a>
+    <div class="navlinks">
+      <a class="hide-sm" href="#features">Features</a>
+      <a href="https://github.com/fadedrreality/nymori">GitHub</a>
+    </div>
+  </nav>
+</header>
+
+<main>
+  <div class="hero wrap">
+    <img class="hero-icon" src="icon.png" alt="nymori icon" width="132" height="132">
+    <h1>SoundCloud,<br><span>your way.</span></h1>
+    <p class="lead">A desktop SoundCloud app for Windows with themes, extensions, its own pages and your Discord status.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://github.com/fadedrreality/nymori/releases/latest/download/nymori-Setup.exe">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.4 4.5v7H3zm0 13L10.4 19.5v-7H3zm8.3 1.1L21 21V12.5h-9.7zm0-15.2V11.5H21V3z"/></svg>
+        Download for Windows
+      </a>
+      <a class="btn ghost" href="https://github.com/fadedrreality/nymori">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2"/></svg>
+        View on GitHub
+      </a>
+    </div>
+    <p class="meta"><span id="ver">Free</span> · Windows 10 and 11 · Updates itself</p>
+  </div>
+
+  <section id="features" class="wrap">
+    <h2>Everything SoundCloud, more of it</h2>
+    <p class="sub">All of SoundCloud, in an app that looks and works the way you want.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0 0 18c.8 0 1.5-.7 1.5-1.5 0-.4-.1-.7-.4-1-.2-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8m-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3"/></svg></div>
+        <h3>Themes and layouts</h3>
+        <p>Pick a theme or write your own in one CSS file. Swap between nymori’s look and SoundCloud’s in one click.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.2V21h6.5v-6h5v6H21V10.2z"/></svg></div>
+        <h3>Its own pages</h3>
+        <p>Home, Search, Library, tracks and profiles redrawn, with list or grid view.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5"/></svg></div>
+        <h3>Extensions</h3>
+        <p>Lyrics, stats, speed and pitch, an artist blocker, music videos and more, from the built-in marketplace.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.3 5.3A17 17 0 0 0 15 4l-.5 1.1a15.6 15.6 0 0 0-5 0L9 4a17 17 0 0 0-4.3 1.3C2 9.4 1.3 13.4 1.6 17.3A17 17 0 0 0 6.9 20l1.1-1.8-1.8-.9.4-.3a12 12 0 0 0 10.8 0l.4.3-1.8.9 1.1 1.8a17 17 0 0 0 5.3-2.7c.4-4.6-.7-8.5-3.1-12M8.7 14.9c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1m6.6 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1"/></svg></div>
+        <h3>Discord status</h3>
+        <p>Show what you’re listening to on Discord, with the cover and a link to the track.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6m7.5 3c-1.8 0-5.5.9-5.5 2.8V19h11v-2.2c0-1.9-3.7-2.8-5.5-2.8M9 13c-2.3 0-7 1.2-7 3.5V19h7v-2.2c0-.9.3-2.3 2.4-3.5C10.5 13.1 9.7 13 9 13"/></svg></div>
+        <h3>Profiles and friends</h3>
+        <p>A profile with your favorite songs and monthly stats. See what friends are playing.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 18h2V6H4zm4 3h2V3H8zm4-6h2V9h-2zm4 3h2V6h-2zm4-5h2v-2h-2z"/></svg></div>
+        <h3>Sound your way</h3>
+        <p>Equalizer, audio output picker and your own shortcuts. Protected tracks play too.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="band">
+      <h2>Get nymori</h2>
+      <p class="sub">Free for Windows. Install it once and it keeps itself up to date.</p>
+      <a class="btn primary" href="https://github.com/fadedrreality/nymori/releases/latest/download/nymori-Setup.exe">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 20h14v-2H5zM19 9h-4V3H9v6H5l7 7z"/></svg>
+        Download for Windows
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>nymori is not affiliated with SoundCloud.</span>
+    <span><a href="https://github.com/fadedrreality/nymori">GitHub</a> · <a href="https://github.com/fadedrreality/nymori/releases">Releases</a></span>
+  </div>
+</footer>
+
+<script>
+  // Show the latest version next to the download button.
+  fetch('https://api.github.com/repos/fadedrreality/nymori/releases/latest')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => {
+      const v = r && /^v?\d+\.\d+\.\d+$/.test(r.tag_name || '') ? r.tag_name.replace(/^v/, '') : '';
+      if (v) document.getElementById('ver').textContent = `Free · Version ${v}`;
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>

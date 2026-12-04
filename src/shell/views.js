@@ -299,6 +299,86 @@ const TRACK_BTN = {
 function trackBtn(kind) {
   return document.querySelector(TRACK_BTN[kind]) || webiBtn(kind);
 }
+
+// ---- add a track to a playlist: SoundCloud's own dialog (your playlists, and a tab to make a
+// new one). Its "Add to playlist" button is made for the track, out of sight, and clicked; the
+// dialog then shows over our page (see modalOpen). SoundCloud's internals: if they change, this
+// returns false and the caller falls back to SoundCloud's own track page.
+let atpKey = null;
+let atpBtn = null;
+function addToPlaylist(id) {
+  modelStores(); // finds SoundCloud's require
+  const r = scRequire;
+  if (!id || !r) return false;
+  try {
+    atpKey ||=
+      Object.keys(r.m).find((k) => {
+        const s = String(r.m[k]);
+        return s.includes('className:"sc-button-addtoset"') && s.includes('getModalArgs') && s.includes('soundIds');
+      }) || null;
+    if (!atpKey) return false;
+    const Btn = r(atpKey);
+    atpBtn?.el?.remove();
+    atpBtn = new Btn({ resource_id: id, resource_type: 'sound', soundIds: [id] });
+    atpBtn.render();
+    atpBtn.el.style.cssText = 'position:fixed;left:50%;top:40%;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(atpBtn.el);
+    atpBtn.onClick();
+    setTimeout(update, 300);
+    return true;
+  } catch (e) {
+    console.warn('[nymori] add to playlist:', e);
+    return false;
+  }
+}
+
+// ---- keeping the library fresh
+// SoundCloud fetches your library lists (liked songs, playlists, albums) once and keeps them for
+// the whole session, so changes made elsewhere (the website, the phone app) only showed after a
+// restart. Dropping its saved lists makes it fetch them again the next time a library page opens.
+const LIBRARY_LISTS = new Set(['library-playlist', 'like']);
+function forgetLibrary(olderThan = 0) {
+  modelStores();
+  let n = 0;
+  for (const mod of Object.values(scRequire?.c || {})) {
+    const store = typeof mod?.exports === 'function' && mod.exports.instances?._store;
+    if (!store) continue;
+    for (const [k, list] of Object.entries(store)) {
+      if (list?.models && LIBRARY_LISTS.has(list.model?.prototype?.resource_type) && Date.now() - (list.lastFetchTime || 0) >= olderThan) {
+        delete store[k];
+        n++;
+      }
+    }
+  }
+  return n;
+}
+// The Refresh button on library pages: forget the lists, then open the page again (by way of
+// another page, so SoundCloud builds it anew). Playback isn't touched.
+function refreshLibrary(btn) {
+  if (btn) btn.disabled = true;
+  forgetLibrary();
+  const here = location.pathname + location.search;
+  const hop = (p) => {
+    history.replaceState(history.state, '', p);
+    dispatchEvent(new PopStateEvent('popstate'));
+  };
+  hop(here === '/you/library' ? '/you/sets' : '/you/library');
+  setTimeout(() => hop(here), 250);
+}
+// Back in the app (after changing something on the website, say), and every few minutes: forget
+// lists older than a minute, unless a library page is showing them right now.
+function forgetStaleLibrary() {
+  if (!/^\/you\//.test(location.pathname)) forgetLibrary(60 * 1000);
+}
+addEventListener('focus', forgetStaleLibrary);
+setInterval(forgetStaleLibrary, 5 * 60 * 1000);
+function refreshBtn() {
+  const b = el('button', 'sc-toggle', 'Refresh');
+  b.type = 'button';
+  b.title = 'Get your library from SoundCloud again';
+  b.addEventListener('click', () => refreshLibrary(b));
+  return b;
+}
 const isOn = (b) => {
   if (!b) return false;
   if (b.classList.contains('sc-button-selected') || b.getAttribute('aria-pressed') === 'true') return true;
@@ -381,6 +461,7 @@ function readTrack() {
   const badges = (sel) => (fresh ? [...document.querySelectorAll(`${sel} .soundBadge`)] : []).map(readBadge).filter((x) => x.href && x.title);
   return {
     kind: 'track',
+    id: a.id,
     href: path,
     url: noSecret(a.permalink_url),
     title: a.title || '',
@@ -646,7 +727,7 @@ function greeting() {
   return name ? `${part}, ${name}` : part;
 }
 
-function header(title, subtitle) {
+function header(title, subtitle, ...extra) {
   const escape = el('button', 'sc-toggle', 'SoundCloud’s version');
   escape.type = 'button';
   escape.title = 'Show SoundCloud’s own page instead';
@@ -654,7 +735,7 @@ function header(title, subtitle) {
     scOwnFor = location.href;
     update();
   });
-  return el('header', 'v-head', el('div', 'v-titles', el('h1', '', title), subtitle ? el('p', 'v-sub', subtitle) : null), escape);
+  return el('header', 'v-head', el('div', 'v-titles', el('h1', '', title), subtitle ? el('p', 'v-sub', subtitle) : null), ...extra, escape);
 }
 
 function row(item, i) {
@@ -855,7 +936,7 @@ function catHero(c, m, shown) {
     `hero hero-${c.id}`,
     el('div', 'hero-art', icon(c.icon)),
     el('div', 'hero-text', el('span', 'hero-eyebrow', 'Library'), el('h1', '', c.title), el('p', 'v-sub', c.sub)),
-    el('div', 'hero-actions', play, filterInput(c.id), escape)
+    el('div', 'hero-actions', play, filterInput(c.id), refreshBtn(), escape)
   );
 }
 
@@ -993,6 +1074,7 @@ function trackHero(m) {
     actBtn(m.liked ? 'heart' : 'heartLine', m.liked ? 'Liked' : 'Like', m.liked, press('like')),
     actBtn('repeat', m.reposted ? 'Reposted' : 'Repost', m.reposted, press('repost')),
     m.canQueue ? actBtn('queue', 'Next up', false, press('queue')) : null,
+    m.id ? actBtn('playlistAdd', 'Add to playlist', false, () => addToPlaylist(m.id) || ((scOwnFor = location.href), update())) : null,
     actBtn('M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0M8.5 20a4.5 4.5 0 0 1-3.2-7.7l2.1-2.1 1.4 1.4-2.1 2.1a2.5 2.5 0 0 0 3.5 3.5l2.1-2.1 1.4 1.4-2.1 2.1A4.5 4.5 0 0 1 8.5 20m8-5.8-1.4-1.4 2.1-2.1a2.5 2.5 0 0 0-3.5-3.5l-2.1 2.1-1.4-1.4 2.1-2.1a4.5 4.5 0 0 1 6.4 6.4z', 'Copy link', false, press('copy')),
     escape
   );
@@ -1264,7 +1346,7 @@ const RENDER = {
   library(m) {
     const by = Object.fromEntries(m.cats.map((c) => [c.id, c.items]));
     const out = [
-      header('Library', 'Your liked songs, playlists and albums.'),
+      header('Library', 'Your liked songs, playlists and albums.', refreshBtn()),
       el('div', 'cats', ...CATEGORIES.map((c) => catTile(c, by[c.id] || []))),
     ];
     // SoundCloud shows these as one-row carousels: only their first few have pictures.

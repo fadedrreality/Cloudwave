@@ -13,7 +13,7 @@ try {
   console.error('[cloudwave] equalizer failed to start', e);
 }
 
-const VERSION = '0.6.1';
+const VERSION = '0.7.0';
 const $ = (sel) => document.querySelector(sel);
 
 // SoundCloud's player bar selectors. If SoundCloud changes its markup, fix them here.
@@ -612,7 +612,7 @@ function readUser() {
 
 // Profiles and friends (the shell's Friends view). The main process decides what each request
 // may do (src/social.js); arguments are copied to plain data on the way.
-const SOCIAL_OPS = new Set(['account', 'signIn', 'cancelSignIn', 'me', 'profile', 'saveProfile', 'saveFavorites', 'friends', 'search', 'addFriend', 'removeFriend', 'report', 'scLink', 'scStart', 'scCheck', 'scShow', 'scUnlink', 'scLookup']);
+const SOCIAL_OPS = new Set(['account', 'signIn', 'cancelSignIn', 'me', 'profile', 'saveProfile', 'saveFavorites', 'friends', 'search', 'addFriend', 'removeFriend', 'report', 'scLink', 'scStart', 'scCheck', 'scShow', 'scUnlink', 'scLookup', 'uploadBanner', 'removeBanner']);
 let socialAccount = null;
 ipcRenderer.on('social:account', (_e, a) => {
   socialAccount = a;
