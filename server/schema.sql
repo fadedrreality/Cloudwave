@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT,
   avatar TEXT,                    -- Discord avatar hash
   created INTEGER NOT NULL,
-  banned INTEGER NOT NULL DEFAULT 0
+  banned INTEGER NOT NULL DEFAULT 0,
+  verified INTEGER NOT NULL DEFAULT 0  -- a publisher the nymori team has checked
 );
 
 -- Sign-in in progress (deleted once used or after 10 minutes).
@@ -43,7 +44,8 @@ CREATE TABLE IF NOT EXISTS extensions (
   note TEXT,                      -- why it was rejected
   installs INTEGER NOT NULL DEFAULT 0,
   created INTEGER NOT NULL,
-  updated INTEGER NOT NULL
+  updated INTEGER NOT NULL,
+  network TEXT NOT NULL DEFAULT '[]'  -- JSON list of hostnames it may fetch from
 );
 CREATE INDEX IF NOT EXISTS extensions_status ON extensions(status);
 

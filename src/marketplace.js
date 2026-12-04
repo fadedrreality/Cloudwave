@@ -187,6 +187,8 @@ async function extCommunity() {
       name: r.name,
       description: r.description,
       author: r.author,
+      verified: !!r.verified,
+      network: Array.isArray(r.network) ? r.network : [],
       version: r.version,
       installs: r.installs,
       source: 'community',
@@ -259,6 +261,12 @@ async function installExtension(item) {
     if (!/^[a-z0-9-]{2,40}$/.test(remote)) throw new Error('Unknown extension');
     const pkgData = await cloud.api('GET', `/extensions/${remote}/download`, undefined, { anonymous: true });
     const manifest = pkgData.manifest || {};
+    // The sites it can reach must be the ones you were shown before installing.
+    const network = content.cleanHosts(manifest.network);
+    if (item.network && [...network].sort().join() !== [...content.cleanHosts(item.network)].sort().join()) {
+      throw new Error('This extension changed since the list loaded. Refresh and check it again.');
+    }
+    manifest.network = network;
     const files = {};
     for (const [p, b64] of Object.entries(pkgData.files || {})) {
       const rel = relPath(p);

@@ -97,6 +97,16 @@ function sanitizeId(id) {
   return String(id || '').toLowerCase().replace(/[^a-z0-9._-]/g, '-').slice(0, 64);
 }
 
+// manifest "network": hostnames an extension may fetch from ("lrclib.net", "*.example.com").
+function cleanHosts(list) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.map((h) => String(h).trim().toLowerCase()).filter((h) => /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)))].slice(0, 10);
+}
+function hostAllowed(hosts, hostname) {
+  const h = String(hostname).toLowerCase();
+  return hosts.some((p) => (p.startsWith('*.') ? h === p.slice(2) || h.endsWith(p.slice(1)) : h === p));
+}
+
 function readExtensionsFrom(dir, builtin) {
   let entries = [];
   try {
@@ -130,6 +140,7 @@ function readExtensionsFrom(dir, builtin) {
       description: manifest.description || '',
       author: manifest.author || '',
       enabledByDefault: manifest.enabledByDefault !== false,
+      network: cleanHosts(manifest.network), // the only sites cloudwave.fetch() may reach for it
       main: manifest.main || null,
       builtin,
       js: mainFile ? safeRead(mainFile) : null,
@@ -147,4 +158,4 @@ function listExtensions() {
   return [...map.values()];
 }
 
-module.exports = { ensureDirs, userDir, listThemes, getTheme, listExtensions, LAYOUTS };
+module.exports = { ensureDirs, userDir, listThemes, getTheme, listExtensions, cleanHosts, hostAllowed, LAYOUTS };

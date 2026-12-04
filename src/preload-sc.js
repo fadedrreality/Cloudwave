@@ -499,14 +499,16 @@ setInterval(() => {
 }, 400);
 
 // Network access for extensions goes through the main process (SoundCloud's CSP blocks most hosts).
-function extFetch(url, as = 'json') {
-  return ipcRenderer.invoke('ext:fetch', String(url), as === 'text' ? 'text' : 'json');
+// The token says which extension is asking; the main process checks that extension's "network" list.
+function extFetch(token, url, as = 'json') {
+  return ipcRenderer.invoke('ext:fetch', token, String(url), as === 'text' ? 'text' : 'json');
 }
 
 // ---------------------------------------------------------------- the extension API
 
-function forExtension(rawId) {
+function forExtension(rawId, rawToken) {
   const id = String(rawId);
+  const token = String(rawToken || '');
   const ns = `cloudwave:ext:${id}:`;
   return {
     id,
@@ -543,7 +545,7 @@ function forExtension(rawId) {
     },
     openPage: (pageId) => openPage(`${id}/${pageId || 'main'}`),
     closePage,
-    fetch: extFetch,
+    fetch: (url, as) => extFetch(token, url, as),
     addStyle(css) {
       const st = document.createElement('style');
       st.dataset.cloudwaveExt = id;

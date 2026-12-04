@@ -14,7 +14,7 @@ const INVOKE = new Set([
   'market:extGallery', 'market:extCommunity', 'market:extInstall', 'market:extUninstall',
   'account:get', 'account:signIn', 'account:cancel', 'account:reopen', 'account:signOut', 'account:backup',
   'account:restore', 'account:autoBackup', 'account:publish', 'account:myExtensions', 'account:unpublish',
-  'account:report', 'account:queue', 'account:decide', 'account:viewExt', 'shortcuts:list', 'app:info', 'app:uninstall',
+  'account:report', 'account:queue', 'account:decide', 'account:viewExt', 'account:verify', 'shortcuts:list', 'app:info', 'app:uninstall',
 ]);
 const EVENTS = new Set(['np', 'win:state', 'rpc:status', 'theme:changed', 'pages', 'update:state', 'account:state', 'settings:changed', 'shortcuts:list', 'shortcuts:key']);
 
