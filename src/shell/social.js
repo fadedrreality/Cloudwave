@@ -505,6 +505,14 @@ async function profilePage(id) {
   const banner = el('div', 'pbanner');
   bannerStyle(banner, p);
   const actions = self ? el('div', 'sacts', button('primary', 'Edit profile', () => go({ page: 'edit' }))) : relationButtons(p, () => render({ quiet: true }));
+  // Their linked SoundCloud account (proven, see the editor).
+  const scPath = /^https:\/\/soundcloud\.com\/[\w-]+$/.test(p.soundcloud || '') ? new URL(p.soundcloud).pathname : '';
+  if (scPath) {
+    actions.prepend(button('', 'SoundCloud', () => {
+      closeSocial();
+      api.navigate(scPath);
+    }));
+  }
   page.append(
     banner,
     el(
@@ -583,6 +591,54 @@ function switchRow(label, hint, on) {
   input.checked = !!on;
   const row = el('label', 'sswitch', el('div', 'smeta', txt('b', '', label), txt('span', 'smu', hint)), input, el('i', 'sknob'));
   return { row, input };
+}
+
+// Linking your SoundCloud account: a code goes in your SoundCloud bio, nymori's server checks it
+// on your public page, and then the code can come out again. Saved right away, not with "Save".
+function scLinkBox() {
+  const box = el('div', 'sclink', txt('p', 'smu', 'Loading…'));
+  const fail = (e) => toast(e.message || 'Something went wrong');
+  const draw = (st) => {
+    if (st.linked) {
+      const show = switchRow('Show it on my SoundCloud page', 'People using nymori see a “nymori profile” button on your SoundCloud page.', st.shown);
+      show.input.addEventListener('change', () => S.call('scShow', show.input.checked).then(draw, fail));
+      const unlink = button('', 'Unlink', () => act(unlink, async () => draw(await S.call('scUnlink'))));
+      box.replaceChildren(txt('p', '', `Linked to soundcloud.com/${st.permalink}`), show.row, el('div', 'sacts', unlink));
+      return;
+    }
+    if (st.pending) {
+      const code = st.pending.code;
+      const copy = button('', 'Copy code', () => navigator.clipboard.writeText(code).then(() => toast('Code copied'), fail));
+      const open = button('', 'Open my SoundCloud profile', () => {
+        closeSocial();
+        api.navigate(`/${st.pending.permalink}`);
+      });
+      const check = button('primary', 'Check', () =>
+        act(check, async () => {
+          draw(await S.call('scCheck'));
+          toast('SoundCloud account linked. You can take the code out of your bio now.');
+        })
+      );
+      const cancel = button('link', 'Cancel', () => act(cancel, async () => draw(await S.call('scUnlink'))));
+      box.replaceChildren(
+        txt('p', '', `Prove soundcloud.com/${st.pending.permalink} is yours: put this code anywhere in its bio (Edit on your SoundCloud profile), save it there, then press Check.`),
+        txt('div', 'sccode', code),
+        el('div', 'sacts', copy, open, check, cancel)
+      );
+      return;
+    }
+    const input = el('input', 'sinput');
+    input.placeholder = 'soundcloud.com/your-name';
+    input.spellcheck = false;
+    input.value = (api.user()?.href || '').replace(/^\//, '');
+    const start = button('primary', 'Link', () => act(start, async () => draw(await S.call('scStart', input.value))));
+    box.replaceChildren(
+      txt('p', 'smu', 'Link your SoundCloud account and people using nymori get a “nymori profile” button on your SoundCloud page.'),
+      el('div', 'sacts', input, start)
+    );
+  };
+  S.call('scLink').then(draw, (e) => box.replaceChildren(txt('p', 'serr', e.message || String(e))));
+  return box;
 }
 
 async function editPage() {
@@ -703,6 +759,8 @@ async function editPage() {
   };
   drawFavs();
   page.append(section(`Favorite songs (up to ${MAX_FAVORITES})`, favList, addNow));
+
+  page.append(section('SoundCloud account', scLinkBox()));
 
   // privacy
   const priv = switchRow('Private profile', 'Only friends see your bio, favorites and stats. Anyone can still find you and send a request.', s.private);

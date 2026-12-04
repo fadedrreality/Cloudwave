@@ -161,6 +161,10 @@
   dialog.code-view { width: min(900px, 92vw); max-height: 86vh; padding: 0; border: 1px solid var(--cw-border); border-radius: 12px; background: var(--cw-surface); color: var(--cw-text); }
   dialog.code-view::backdrop { background: rgba(0,0,0,.6); }
   .verified { color: #7ee2a8; font-weight: 600; }
+  .dev { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+  .dev .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--cw-border); flex: none; }
+  .dev.on { border-color: var(--cw-accent); }
+  .dev.on .dot { border-color: var(--cw-accent); background: radial-gradient(circle, var(--cw-accent) 45%, transparent 50%); }
   .perm { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--cw-bg); margin-top: 8px; }
   .perm i { font-style: normal; flex: none; width: 20px; text-align: center; }
   .perm.risk { border: 1px solid rgba(255,120,120,.35); }
@@ -185,6 +189,7 @@
     <button data-tab="general" class="active">General</button>
     <button data-tab="themes">Themes</button>
     <button data-tab="eq">Equalizer</button>
+    <button data-tab="audio">Audio output</button>
     <button data-tab="shortcuts">Shortcuts</button>
     <button data-tab="market">Marketplace</button>
     <button data-tab="extensions">Extensions</button>
@@ -238,6 +243,13 @@
       <div class="actions"><button class="btn" id="eqReset">Reset to flat</button></div>
       <p class="muted" style="font-size:12.5px;line-height:1.6">Tip: boosting a lot of bands makes everything louder and can distort. If it sounds harsh, lower the
         <b>Preamp</b>. nymori also leaves some headroom automatically and catches peaks before they clip.</p>
+    </section>
+
+    <section id="audio">
+      <h2>Audio output</h2>
+      <p class="sub">Where nymori plays its sound. Other apps keep using their own device.</p>
+      <div id="audioList"></div>
+      <div class="actions" style="margin-top:12px"><button class="btn" id="audioRefresh">Refresh list</button></div>
     </section>
 
     <section id="shortcuts">
@@ -342,7 +354,36 @@
     document.querySelectorAll('nav button, section').forEach((el) => el.classList.remove('active'));
     document.querySelector(`nav button[data-tab="${tab}"]`).classList.add('active');
     $(tab).classList.add('active');
+    if (tab === 'audio') renderAudio();
   }
+
+  // Audio output: the devices SoundCloud's page can play to. Listed only when this page opens.
+  async function renderAudio() {
+    const box = $('audioList');
+    const current = settings?.audio?.output || null;
+    let devices = [];
+    try { devices = await cw.invoke('audio:outputs'); } catch {}
+    const row = (label, sub, value) => {
+      const on = value ? current?.id === value.id || (!devices.some((d) => d.id === current?.id) && current?.label === value.label) : !current;
+      const b = mk('button', 'card dev' + (on ? ' on' : ''));
+      const grow = mk('div', 'grow');
+      grow.append(mk('b', null, label));
+      if (sub) grow.append(mk('div', 'muted', sub));
+      b.append(mk('span', 'dot'), grow);
+      b.onclick = async () => {
+        settings = await cw.invoke('settings:set', 'audio.output', value);
+        renderAudio();
+      };
+      return b;
+    };
+    const items = [row('System default', 'Follows the device chosen in Windows', null)];
+    for (const d of devices) items.push(row(d.label || 'Unnamed device', '', { id: d.id, label: d.label }));
+    if (current && !devices.some((d) => d.id === current.id || d.label === current.label)) {
+      items.push(row(current.label || 'Saved device', 'Not connected right now, so the default plays instead', current));
+    }
+    box.replaceChildren(...items);
+  }
+  $('audioRefresh').onclick = renderAudio;
   document.querySelectorAll('nav button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
   $('close').onclick = () => cw.send('win:close');
   document.querySelectorAll('[data-folder]').forEach((b) => b.onclick = () => cw.invoke('folder:open', b.dataset.folder));

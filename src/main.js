@@ -207,6 +207,7 @@ const eqCode = () =>
   `${readShell('perf.js')}
 ${readShell('eq.js')}
 window.__cwEq.set(${JSON.stringify(store.get('eq'))});
+window.__cwEq.setOutput(${JSON.stringify(store.get('audio')?.output || null)});
 //# sourceURL=cloudwave-shell://eq.js`;
 ipcMain.on('eq:boot', (e) => {
   e.returnValue = sc && e.sender === sc.webContents ? eqCode() : null;
@@ -695,21 +696,37 @@ ipcMain.handle('ext:fetch', async (e, token, url, as) => {
   if (!sc || e.sender !== sc.webContents) throw new Error('not allowed');
   const ext = extTokens.get(String(token));
   if (!ext) throw new Error('not allowed');
-  let u;
-  try {
-    u = new URL(url);
-  } catch {
-    throw new Error('invalid URL');
+  // Only https, and only the sites the extension lists under "network" in its manifest.
+  const check = (raw, base) => {
+    let u;
+    try {
+      u = new URL(raw, base);
+    } catch {
+      throw new Error('invalid URL');
+    }
+    if (u.protocol !== 'https:') throw new Error('only https:// URLs are allowed');
+    if (!content.hostAllowed(ext.network, u.hostname)) {
+      throw new Error(`${u.hostname} isn't in this extension's "network" list (manifest.json)`);
+    }
+    return u;
+  };
+  let u = check(url);
+  // Redirects are followed by hand, so a listed site can't send the request on to one that isn't.
+  const signal = AbortSignal.timeout(10000);
+  let res;
+  for (let hops = 0; ; hops++) {
+    res = await fetch(u, {
+      headers: { 'User-Agent': 'nymori/0.1 (desktop SoundCloud client)' },
+      redirect: 'manual',
+      signal,
+    });
+    if (res.status < 300 || res.status > 399) break;
+    const next = res.headers.get('location');
+    if (!next) break;
+    if (hops >= 5) throw new Error('too many redirects');
+    res.body?.cancel().catch(() => {});
+    u = check(next, u);
   }
-  if (u.protocol !== 'https:') throw new Error('only https:// URLs are allowed');
-  // Only the sites the extension lists under "network" in its manifest.
-  if (!content.hostAllowed(ext.network, u.hostname)) {
-    throw new Error(`${u.hostname} isn't in this extension's "network" list (manifest.json)`);
-  }
-  const res = await fetch(u, {
-    headers: { 'User-Agent': 'nymori/0.1 (desktop SoundCloud client)' },
-    signal: AbortSignal.timeout(10000),
-  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
   if (text.length > 2_000_000) throw new Error('response too large');
@@ -921,6 +938,27 @@ ipcMain.handle('settings:get', () => store.get());
 ipcMain.handle('theme:css', () => currentThemeCss());
 ipcMain.handle('rpc:status', () => rpc.status());
 
+// Settings → Audio output. Device ids only mean something inside SoundCloud's page, so the list
+// comes from there.
+// Asking for devices makes Chromium start its camera service (~60 MB) for as long as the page that
+// asked stays open, so ask from a short-lived hidden page on soundcloud.com (same ids as SoundCloud's
+// page) and close it straight after.
+ipcMain.handle('audio:outputs', async () => {
+  if (!sc) return [];
+  const probe = new BrowserWindow({ show: false, webPreferences: { session: sc.webContents.session, sandbox: true, contextIsolation: true } });
+  try {
+    await probe.loadURL('https://soundcloud.com/robots.txt');
+    const list = await probe.webContents.executeJavaScript(
+      `navigator.mediaDevices.enumerateDevices().then((l) => l.filter((d) => d.kind === 'audiooutput').map((d) => ({ id: d.deviceId, label: d.label })))`
+    );
+    return (Array.isArray(list) ? list : []).filter((d) => d.id !== 'default' && d.id !== 'communications');
+  } catch {
+    return [];
+  } finally {
+    probe.destroy();
+  }
+});
+
 ipcMain.handle('layout:get', () => ({ chosen: store.get('layout'), effective: currentLayout() }));
 
 // The swap button (title bar in Classic, top bar in the others): SoundCloud's interface <-> nymori's.
@@ -983,6 +1021,10 @@ ipcMain.handle('settings:set', async (_e, key, value) => {
     store.set('updates.auto', value);
     updater.setAuto(value);
     if (value) updater.check(); // turned back on: catch up now
+  } else if (key === 'audio.output' && (value === null || (value && typeof value === 'object'))) {
+    const out = value && value.id ? { id: String(value.id).slice(0, 200), label: String(value.label || '').slice(0, 200) } : null;
+    store.set('audio.output', out);
+    sc?.webContents.executeJavaScript(`window.__cwEq && window.__cwEq.setOutput(${JSON.stringify(out)})`).catch(() => {});
   } else if (key === 'notifications.nowPlaying' && typeof value === 'boolean') {
     store.set(key, value);
   } else if (key === 'openAtLogin' && typeof value === 'boolean') {

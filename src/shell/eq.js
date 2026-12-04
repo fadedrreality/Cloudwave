@@ -14,6 +14,8 @@
   const FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
   let cfg = { enabled: false, preamp: 0, bands: FREQS.map(() => 0) };
   const chains = new Map(); // AudioContext -> { input, pre, filters, limiter }
+  // Settings → Audio output: '' is the Windows default device.
+  let sink = { id: '', label: '' };
 
   const connect = AudioNode.prototype.connect;
   const disconnect = AudioNode.prototype.disconnect;
@@ -57,6 +59,7 @@
     connect.call(dry, ctx.destination);
     c = { input: pre, pre, filters, limiter, wet, dry };
     chains.set(ctx, c);
+    if (sink.id) routeTo(ctx);
     apply(c, true);
     return c;
   }
@@ -72,6 +75,21 @@
     c.filters.forEach((f, i) => set(f.gain, on ? cfg.bands[i] || 0 : 0));
     set(c.wet.gain, on ? dbToGain(-LIMITER_MAKEUP_DB) : 0);
     set(c.dry.gain, on ? 0 : 1);
+  }
+
+  // Send a context's sound to the chosen device. Device ids can change (driver updates), so if
+  // the saved one is gone, look for a device with the same name; failing that, the default.
+  async function routeTo(ctx) {
+    if (typeof ctx.setSinkId !== 'function') return;
+    try {
+      await ctx.setSinkId(sink.id);
+    } catch {
+      const same = sink.label && window.__cwOutputs ? (await window.__cwOutputs()).find((d) => d.label === sink.label) : null;
+      try {
+        await ctx.setSinkId(same ? same.id : '');
+        if (same) sink = { ...sink, id: same.id };
+      } catch {}
+    }
   }
 
   const isSpeakers = (n) => n instanceof AudioDestinationNode;
@@ -101,6 +119,11 @@
         };
         for (const c of chains.values()) apply(c, false);
       },
+      setOutput(next) {
+        sink = { id: String(next?.id || ''), label: String(next?.label || '') };
+        for (const ctx of chains.keys()) routeTo(ctx);
+      },
+      output: () => ({ ...sink, actual: [...chains.keys()].map((c) => c.sinkId) }),
       // For checking it works (DevTools): is audio running through it, and what comes out?
       active: () => chains.size > 0,
       probe() {

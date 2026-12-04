@@ -6,7 +6,7 @@
     "deploy": "wrangler deploy",
     "db:init": "wrangler d1 execute cloudwave --remote --file schema.sql",
     "dev": "wrangler dev",
-    "db:migrate": "wrangler d1 execute cloudwave --remote --file migrations/0002_publishers.sql"
+    "db:migrate": "wrangler d1 execute cloudwave --remote --file migrations/0003_soundcloud.sql"
   },
   "devDependencies": {
     "wrangler": "^4.20.0"

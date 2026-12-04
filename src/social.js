@@ -49,6 +49,10 @@ function remember(profile) {
   return profile;
 }
 
+const LOOKUP_TTL = 10 * 60 * 1000;
+const lookups = new Map(); // SoundCloud user id -> { at, p: promise of the nymori profile or null }
+const forgetLookups = (r) => (lookups.clear(), r);
+
 const OPS = {
   account: () => account(),
   signIn: () => cloud.signIn().then(account),
@@ -79,12 +83,31 @@ const OPS = {
   search: (q) => cloud.api('GET', `/users/search?q=${encodeURIComponent(String(q || '').slice(0, 40))}`),
   addFriend: (uid) => cloud.api('POST', `/friends/${id(uid)}`),
   removeFriend: (uid) => cloud.api('DELETE', `/friends/${id(uid)}`),
+  // Linked SoundCloud account (proven with a code in the SoundCloud bio; see the server).
+  scLink: () => cloud.api('GET', '/me/soundcloud'),
+  scStart: (permalink) => cloud.api('POST', '/me/soundcloud/start', { permalink: String(permalink || '').slice(0, 200) }).then(forgetLookups),
+  scCheck: () => cloud.api('POST', '/me/soundcloud/check').then(forgetLookups),
+  scShow: (shown) => cloud.api('PUT', '/me/soundcloud', { shown: shown !== false }).then(forgetLookups),
+  scUnlink: () => cloud.api('DELETE', '/me/soundcloud').then(forgetLookups),
+  // On someone's SoundCloud page: their nymori profile, if they linked one (null if not).
+  scLookup: (scId) => {
+    const key = String(scId ?? '');
+    if (!/^\d{1,20}$/.test(key)) return Promise.resolve(null);
+    const hit = lookups.get(key);
+    if (hit && Date.now() - hit.at < LOOKUP_TTL) return hit.p;
+    const p = cloud.api('GET', `/soundcloud/users/${key}`).catch(() => null);
+    lookups.set(key, { at: Date.now(), p });
+    if (lookups.size > 500) lookups.delete(lookups.keys().next().value);
+    return p;
+  },
   report: (uid, reason) => cloud.api('POST', `/profiles/${id(uid)}/report`, { reason: String(reason || '').slice(0, 500) }),
 };
 
 async function call(op, args) {
   const fn = Object.hasOwn(OPS, op) ? OPS[op] : null;
   if (!fn) throw new Error('Unknown request');
+  // Signed out: no button on SoundCloud profiles, without an error.
+  if (op === 'scLookup' && !cloud.signedIn) return null;
   if (op !== 'account' && op !== 'signIn' && op !== 'cancelSignIn' && !cloud.signedIn) throw new Error('Sign in to your nymori account first.');
   return fn(...(Array.isArray(args) ? args.slice(0, 3) : []));
 }
